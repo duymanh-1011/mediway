@@ -110,6 +110,7 @@ Route::prefix('nhan-vien')->name('employee.')->middleware([\App\Http\Middleware\
     Route::post('/thanh-toan/loc', [\App\Http\Controllers\Employee\PayableController::class, 'filter'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.filter');
     Route::get('/thanh-toan/{payable}/ghi-nhan', [\App\Http\Controllers\Employee\PaymentCollectionController::class, 'create'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.collect.create');
     Route::post('/thanh-toan/{payable}/ghi-nhan', [\App\Http\Controllers\Employee\PaymentCollectionController::class, 'store'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.collect.store');
+    Route::patch('/thanh-toan/{payable}/huy', [\App\Http\Controllers\Employee\PayableController::class, 'cancel'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.cancel');
     Route::get('/thanh-toan/{payable}', [\App\Http\Controllers\Employee\PayableController::class, 'show'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.show');
     Route::get('/thanh-toan/giao-dich/{transaction}/bien-lai', [\App\Http\Controllers\Employee\PaymentReceiptController::class, 'show',])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.receipt');
 
@@ -216,8 +217,10 @@ Route::prefix('tai-khoan')->name('patient.')->group(function () {
     });
     Route::middleware(PatientMiddleware::class)->get('/thong-bao', [PortalController::class, 'notifications'])->name('notifications');
     Route::middleware(PatientMiddleware::class)->post('/thong-bao/mo', [PortalController::class, 'openNotification'])->name('notifications.open');
+    Route::middleware(PatientMiddleware::class)->delete('/thong-bao', [PortalController::class, 'deleteNotification'])->name('notifications.destroy');
     // Các trang hồ sơ và tài liệu yêu cầu tài khoản bệnh nhân hợp lệ.
     Route::middleware(PatientMiddleware::class)->get('/ho-so-suc-khoe', [\App\Http\Controllers\Portal\ClinicalHistoryController::class, 'index'])->name('health-history');
+    Route::middleware(PatientMiddleware::class)->post('/ho-so-suc-khoe', [\App\Http\Controllers\Portal\ClinicalHistoryController::class, 'store'])->name('health-history.store');
     // Đường dẫn tài liệu cũ chuyển đến trang kết quả, nơi tài liệu được hiển thị.
     Route::redirect('/tai-lieu', '/tai-khoan/ket-qua')->middleware(PatientMiddleware::class)->name('documents.index');
     Route::middleware(PatientMiddleware::class)->get('/tai-lieu/{type}', [\App\Http\Controllers\Portal\PatientDocumentController::class, 'show'])->where('type', 'avatar|citizen-id-front|citizen-id-back|profile-pdf')->name('documents.show');
@@ -292,6 +295,15 @@ Route::prefix('admin')
         Route::middleware(
             [AdminMiddleware::class, ValidateAdminFilters::class]
         )->group(function () {
+            Route::prefix('payments/qr')->name('payments.qr.')->controller(\App\Http\Controllers\Employee\QrPaymentController::class)->group(function () {
+                Route::get('/{payment}', 'show')->name('show');
+                Route::get('/{payment}/status', 'status')->name('status');
+                Route::get('/{payment}/receipt', 'receipt')->name('receipt');
+                Route::post('/{payment}/simulate', 'simulate')->name('simulate');
+                Route::post('/{payment}/verify', 'verify')->middleware('throttle:10,1')->name('verify');
+                Route::post('/{payment}/cancel', 'cancel')->name('cancel');
+            });
+
             Route::get('/lookups', [LookupController::class, 'index'])->name('lookups');
 
             /*

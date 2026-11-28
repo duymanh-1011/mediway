@@ -37,9 +37,9 @@
     <section class="card">
         <h2 class="card-title">Dịch vụ sử dụng mẫu</h2>
         @if ($serviceResultTemplate->medicalServices->isNotEmpty())
-            <div class="table-responsive"><table class="admin-table"><thead><tr><th scope="col">Mã dịch vụ</th><th scope="col">Tên dịch vụ</th><th scope="col">Trạng thái</th></tr></thead><tbody>
+            <div class="table-responsive"><table class="admin-table"><thead><tr><th scope="col">STT</th><th scope="col">Mã dịch vụ</th><th scope="col">Tên dịch vụ</th><th scope="col">Trạng thái</th></tr></thead><tbody>
                 @foreach ($serviceResultTemplate->medicalServices as $service)
-                    <tr><td>{{ $service->service_code }}</td><td>{{ $service->name }}</td><td>@include('admin.layouts.partials.status-badge', ['badgeCode' => $service->status])</td></tr>
+                    <tr><td class="admin-row-number">{{ $loop->iteration }}</td><td>{{ $service->service_code }}</td><td>{{ $service->name }}</td><td>@include('admin.layouts.partials.status-badge', ['badgeCode' => $service->status])</td></tr>
                 @endforeach
             </tbody></table></div>
         @else

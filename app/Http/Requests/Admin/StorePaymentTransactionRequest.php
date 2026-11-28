@@ -26,6 +26,7 @@ class StorePaymentTransactionRequest extends FormRequest
                 'required',
                 Rule::in([
                     'CASH',
+                    ...(\App\Services\QrPaymentService::driver() && \App\Models\QrPayment::supports($this->route('payable')) ? ['QR'] : []),
                 ]),
             ],
 
@@ -47,7 +48,7 @@ class StorePaymentTransactionRequest extends FormRequest
             ],
 
             'confirm_payment' => [
-                'accepted',
+                'exclude_unless:payment_method,CASH', 'accepted',
             ],
         ];
     }

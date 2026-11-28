@@ -6,7 +6,7 @@
             <select name="nhom"><option value="">Tất cả nhóm</option>@foreach ($groups as $key => $group)<option value="{{ $key }}" @selected($groupFilter === $key)>{{ $group->first()['groupName'] }}</option>@endforeach</select>
         </label>
         <label>Trạng thái
-            <select name="trang-thai"><option value="">Tất cả trạng thái</option>@foreach (['COMPLETED' => 'Hoàn thành', 'PROCESSING' => 'Đang thực hiện', 'PENDING' => 'Chờ thực hiện', 'CANCELLED' => 'Đã hủy'] as $key => $label)<option value="{{ $key }}" @selected($statusFilter === $key)>{{ $label }}</option>@endforeach</select>
+            <select name="trang-thai"><option value="">Tất cả trạng thái</option>@foreach (['COMPLETED' => 'Hoàn thành', 'PROCESSING' => 'Đang thực hiện', 'PENDING' => 'Chờ thực hiện', 'CANCELLED' => 'Đã hủy', 'INACTIVE' => 'Ngừng hoạt động'] as $key => $label)<option value="{{ $key }}" @selected($statusFilter === $key)>{{ $label }}</option>@endforeach</select>
         </label>
         <label>Sắp xếp
             <select name="sap-xep"><option value="theo-nhom">Theo nhóm</option><option value="moi-nhat" @selected($sort === 'moi-nhat')>Mới nhất</option></select>

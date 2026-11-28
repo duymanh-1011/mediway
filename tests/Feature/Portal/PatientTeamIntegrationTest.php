@@ -57,7 +57,7 @@ class PatientTeamIntegrationTest extends TestCase
             'visit_status_id' => \App\Models\VisitStatus::where('name', 'IN_EXAMINATION')->value('id'),
         ])->assertSessionHasErrors('visit');
         $this->assertSame('WAITING', $visit->fresh()->status->name);
-        $this->patch(route('admin.payables.cancel', $fee), ['confirm_cancel' => 1, 'cancel_reason' => 'Test huy phi'])
+        $this->patch(route('admin.payables.cancel', $fee), ['confirm_cancel' => 1])
             ->assertSessionHasErrors('cancel_reason');
         $this->actingAs($patient)->get(route('patient.payments.index'))->assertOk()->assertSee($fee->payable_code)->assertSee('300.000');
         $this->get(route('patient.queues.index'))->assertOk()->assertSee('Vui lòng thanh toán phí khám tại quầy');
@@ -92,7 +92,7 @@ class PatientTeamIntegrationTest extends TestCase
         $this->actingAs($other)->post(route('patient.notifications.open'), ['notification_key' => $key])->assertNotFound();
         $this->actingAs($patient)->post(route('patient.notifications.open'), ['notification_key' => $key])->assertRedirect(route('patient.queues.index'));
         $this->getJson(route('patient.notifications'))->assertOk()->assertJsonPath('active_call', null)->assertJsonPath('count', $snapshot['count'] - 1);
-        $this->get(route('patient.notifications', ['danh-muc' => 'kham-benh']))->assertOk()->assertDontSee('Đã đến lượt khám');
+        $this->get(route('patient.notifications', ['danh-muc' => 'kham-benh']))->assertOk()->assertSee('Đã đến lượt khám')->assertSeeText('Đã đọc');
         $this->actingAs($admin)->post(route('admin.queues.call', $queue))->assertSessionHasNoErrors();
         $this->actingAs($patient)->getJson(route('patient.notifications'))->assertOk()->assertJsonPath('active_call.message', 'Vui lòng đến '.$room->name.' theo hướng dẫn.');
         $this->actingAs($admin);
@@ -116,6 +116,6 @@ class PatientTeamIntegrationTest extends TestCase
             ->assertSee($transaction->transaction_code);
         $this->get(route('patient.results.receipt', [$visit->id, $transaction->id]))->assertOk()
             ->assertViewIs('employee.payments.receipt')->assertSee($transaction->transaction_code);
-        $this->get(route('patient.notifications', ['danh-muc' => 'thanh-toan']))->assertOk()->assertDontSee($payable->payable_code);
+        $this->get(route('patient.notifications', ['danh-muc' => 'thanh-toan']))->assertOk()->assertSee($payable->payable_code);
     }
 }

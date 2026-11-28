@@ -12,7 +12,7 @@ class PayOsQrGateway
 {
     public function create(QrPayment $payment): array
     {
-        $url = rtrim((string) config('app.url'), '/').route('employee.payments.qr.show', $payment, absolute: false);
+        $url = rtrim((string) config('app.url'), '/').route(request()->routeIs('admin.*') ? 'admin.payments.qr.show' : 'employee.payments.qr.show', $payment, absolute: false);
         $data = [
             'amount' => $payment->amount,
             'cancelUrl' => $url,

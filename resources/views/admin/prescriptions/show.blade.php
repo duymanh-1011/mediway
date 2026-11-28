@@ -84,7 +84,7 @@
             <a href="{{ route('admin.prescriptions.index') }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
 
 
-            @if ($prescription->medicalVisit->status?->name !== 'COMPLETED')
+            @if (!in_array($prescription->medicalVisit->status?->name, ['COMPLETED', 'INACTIVE'], true))
             <a href="{{ route(
         'admin.prescriptions.edit',
         $prescription->id
@@ -333,13 +333,13 @@
             <p class="form-help">Tổng tiền thuốc: <strong>{{ $medicineTotal === null ? 'Chưa đủ thông tin giá' : number_format((float) $medicineTotal, 0, ',', '.').' đ' }}</strong></p>
             @if ($prescription->payable)
                 <a class="admin-btn admin-btn-detail" href="{{ route('admin.payables.show', $prescription->payable) }}">Xem khoản thu tiền thuốc</a>
-                @if (in_array($prescription->payable->paymentStatus?->name, ['UNPAID', 'PENDING'], true))
+                @if (!app(\App\Services\AppointmentPaymentDateGuard::class)->unavailableReason($prescription->payable) && in_array($prescription->payable->paymentStatus?->name, ['UNPAID', 'PENDING'], true))
                     <a class="admin-btn admin-btn-primary" href="{{ route('admin.payables.payment-transactions.create', $prescription->payable) }}">Thanh toán tiền thuốc</a>
                 @elseif ($prescription->payable->paymentStatus?->name === 'PAID')
                     <p class="form-help">Tiền thuốc đã được thanh toán.</p>
                 @endif
             @endif
-            @if ((! $prescription->payable || $prescription->payable->paymentStatus?->name === 'CANCELLED') && $medicineTotal !== null && $prescription->status === 'ACTIVE')
+            @if ((! $prescription->payable || $prescription->payable->paymentStatus?->name === 'CANCELLED') && $prescription->medicalVisit->status?->name !== 'INACTIVE' && $medicineTotal !== null && $prescription->status === 'ACTIVE')
                 <form method="POST" action="{{ route('admin.prescriptions.payable.store', $prescription) }}">
                     @csrf
                     <label><input type="checkbox" name="confirm_purchase" value="1" required> Đã xác nhận bệnh nhân mua thuốc trong đơn</label>

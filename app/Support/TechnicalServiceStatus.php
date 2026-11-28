@@ -15,6 +15,9 @@ final class TechnicalServiceStatus
             return ['label' => 'Đã hủy', 'tone' => 'cancelled'];
         }
         if ($status?->name === 'PENDING') {
+            if ($item->serviceOrder?->medicalVisit?->status?->name === 'INACTIVE') {
+                return ['label' => 'Lượt khám đã ngừng hoạt động', 'tone' => 'cancelled'];
+            }
             $payment = $item->payable?->paymentStatus;
             return match ($payment?->name) {
                 'PAID' => ['label' => 'Đã thanh toán / Chờ thực hiện', 'tone' => 'paid'],

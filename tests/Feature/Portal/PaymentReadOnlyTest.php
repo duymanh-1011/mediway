@@ -33,7 +33,7 @@ class PaymentReadOnlyTest extends TestCase
             ->whereHas('transactions', fn ($transaction) => $transaction->where('transaction_result', 'SUCCESS'))->firstOrFail();
     }
 
-    public function test_cashier_confirmation_removes_the_same_charge_and_notification_without_changing_its_price(): void
+    public function test_cashier_confirmation_removes_charge_but_keeps_notification_history(): void
     {
         $payable = Payable::where('payment_type', 'EXAMINATION_FEE')
             ->whereHas('paymentStatus', fn ($status) => $status->where('name', 'UNPAID'))
@@ -66,7 +66,7 @@ class PaymentReadOnlyTest extends TestCase
         $this->assertNotSame($before, $after->json('snapshot'));
         $this->assertStringContainsString('no-store', $after->headers->get('Cache-Control'));
         $this->get(route('patient.notifications', ['danh-muc' => 'thanh-toan']))
-            ->assertOk()->assertDontSee($payable->payable_code);
+            ->assertOk()->assertSee($payable->payable_code);
     }
 
     public function test_payment_snapshot_is_scoped_to_the_patient_and_ignores_another_patients_charge(): void

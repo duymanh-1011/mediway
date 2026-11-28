@@ -18,6 +18,8 @@
         </include>
     </source>
     <php>
+        <env name="CARE_WEB_CATCHUP" value="false" force="true"/>
+        <env name="CASHIER_QR_DRIVER" value="off" force="true"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APPOINTMENTS_AUTO_CANCEL_ENABLED" value="false" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

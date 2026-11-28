@@ -66,6 +66,7 @@ return [
     */
 
     'timezone' => 'Asia/Ho_Chi_Minh',
+    'care_web_catchup' => env('CARE_WEB_CATCHUP', env('APP_ENV') === 'local'),
 
     /*
     |--------------------------------------------------------------------------

@@ -173,6 +173,25 @@ class PrescriptionCreationTest extends TestCase
         $this->get(route('admin.payables.show', $fee))->assertOk()->assertDontSee('href="'.$paymentUrl.'"', false);
     }
 
+    public function test_admin_collects_a_medicine_fee_by_qr_and_can_print_the_medicine_lines(): void
+    {
+        config(['services.cashier_qr.driver' => 'demo']);
+        $visit = $this->visit();
+        $medicine = Medicine::where('status', 'ACTIVE')->where('unit', 'viên')->firstOrFail();
+        $this->post(route('admin.visits.prescription.store', $visit), [
+            'items' => [$this->item($medicine)], 'confirm_create' => 1,
+        ])->assertSessionHasNoErrors();
+        $prescription = $visit->fresh()->prescription;
+        $this->post(route('admin.prescriptions.payable.store', $prescription), ['confirm_purchase' => 1])->assertSessionHasNoErrors();
+        $fee = $prescription->fresh()->payable;
+        $this->post(route('admin.payables.payment-transactions.store', $fee), [
+            'payment_method' => 'QR', 'collected_by_employee_id' => \App\Models\Employee::where('employee_code', 'NV000004')->sole()->id,
+        ])->assertSessionHasNoErrors();
+        $qr = \App\Models\QrPayment::sole();
+        $this->post(route('admin.payments.qr.simulate', $qr))->assertSessionHasNoErrors();
+        $this->get(route('admin.payments.qr.receipt', $qr))->assertOk()->assertSeeText($medicine->name);
+    }
+
     public function test_discrete_units_require_whole_quantities_but_doses_can_be_fractional(): void
     {
         $visit = $this->visit();

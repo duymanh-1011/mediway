@@ -61,6 +61,21 @@ class MedicalVisit extends Model
             ->when(! empty($filters['visit_status_id']), fn ($q) => $q->where('visit_status_id', $filters['visit_status_id']));
     }
 
+    public const OPEN_STATES = ['WAITING', 'IN_EXAMINATION', 'WAITING_FOR_SERVICE', 'RETURNING'];
+
+    public function scopeWithPerformedService(Builder $query): Builder
+    {
+        return $query->whereHas('serviceOrders.items', fn ($items) => $items->performed());
+    }
+
+    public function scopeOnWorkDay(Builder $query, string $date): Builder
+    {
+        return $query->where(fn ($q) => $q->whereDate('checked_in_at', $date)
+            ->when($date === today()->toDateString(), fn ($q) => $q->orWhere(fn ($prior) => $prior
+                ->where('checked_in_at', '<', $date)->whereHas('status', fn ($s) => $s->whereIn('name', self::OPEN_STATES))
+                ->withPerformedService())));
+    }
+
     public function canRecordClinicalData(): bool
     {
         return in_array($this->status?->name, ['IN_EXAMINATION', 'RETURNING'], true)
@@ -86,7 +101,7 @@ class MedicalVisit extends Model
             // Nạp cùng danh sách để không truy vấn khoản thu riêng cho từng lượt khám.
             'payables as has_unpaid_examination_fee' => fn ($payables) => $payables
                 ->where('payment_type', 'EXAMINATION_FEE')
-                ->whereDoesntHave('paymentStatus', fn ($status) => $status->where('name', 'PAID')),
+                ->whereDoesntHave('paymentStatus', fn ($status) => $status->whereIn('name', ['PAID', 'CANCELLED'])),
         ]);
     }
 
@@ -125,7 +140,7 @@ class MedicalVisit extends Model
     public function hasUnpaidExaminationFee(): bool
     {
         return $this->payables()->where('payment_type', 'EXAMINATION_FEE')
-            ->whereDoesntHave('paymentStatus', fn ($q) => $q->where('name', 'PAID'))->exists();
+            ->whereDoesntHave('paymentStatus', fn ($q) => $q->whereIn('name', ['PAID', 'CANCELLED']))->exists();
     }
 
     public function assertExaminationFeePaid(): void
@@ -164,6 +179,9 @@ class MedicalVisit extends Model
     public function assertServiceDataWritable(): void
     {
         $this->assertNotBeforeAppointmentDay();
+        if ($this->status?->name === 'INACTIVE') {
+            throw ValidationException::withMessages(['visit' => 'Lượt khám đã ngừng hoạt động.']);
+        }
         if ($this->status?->name === 'COMPLETED') {
             throw ValidationException::withMessages(['visit' => 'Lượt khám đã hoàn tất, không thể thay đổi dịch vụ hoặc kết quả trực tiếp.']);
         }

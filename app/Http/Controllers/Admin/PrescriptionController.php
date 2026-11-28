@@ -340,7 +340,7 @@ class PrescriptionController extends Controller
             ->withCount('items')
             ->findOrFail($id);
 
-        abort_if($prescription->medicalVisit->status?->name === 'COMPLETED', 403, 'Lượt khám đã hoàn tất, không thể sửa đơn thuốc.');
+        abort_if(in_array($prescription->medicalVisit->status?->name, ['COMPLETED', 'INACTIVE'], true), 403, 'Lượt khám đã hoàn tất, không thể sửa đơn thuốc.');
 
         /*
         |--------------------------------------------------------------------------
@@ -479,7 +479,7 @@ class PrescriptionController extends Controller
             |--------------------------------------------------------------------------
             */
             $visit = MedicalVisit::with('status')->whereKey($prescription->medical_visit_id)->lockForUpdate()->firstOrFail();
-            if ($visit->status?->name === 'COMPLETED') {
+            if (in_array($visit->status?->name, ['COMPLETED', 'INACTIVE'], true)) {
                 throw ValidationException::withMessages(['prescription' => 'Lượt khám đã hoàn tất, không thể sửa đơn thuốc.']);
             }
             ClinicalTimeline::assertEventTime($updateData['prescribed_at'], $visit->examination_started_at ?? $visit->checked_in_at,

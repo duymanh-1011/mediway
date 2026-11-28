@@ -73,6 +73,7 @@
                 <strong>{{ $record->recorded_at?->format('d/m/Y H:i') }}</strong>
             </div>
 
+            <div class="hd-row"><span>Nguồn ghi nhận</span><strong>{{ $record->patient_entered ? 'Bệnh nhân tự đo' : 'Cơ sở y tế ghi nhận' }}</strong></div>
             @if($record->patient)
                 <a href="{{ route('admin.patients.show', $record->patient) }}"
                    class="admin-btn admin-btn-detail">
@@ -124,6 +125,7 @@
 
     <section class="hd-card hd-section">
         <h2>Ghi chú lần đo</h2>
+        @if($record->patient_notes)<p class="hd-notes"><strong>Bệnh nhân ghi chú</strong> {{ $record->patient_notes }}</p>@endif
         <p class="hd-notes">{{ $record->notes ?: 'Chưa có ghi chú.' }}</p>
     </section>
 </div>

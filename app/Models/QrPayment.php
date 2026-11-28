@@ -54,7 +54,7 @@ class QrPayment extends Model
 
     public static function supports(Payable $payable): bool
     {
-        return in_array($payable->payment_type, ['EXAMINATION_FEE', 'SERVICE_FEE'], true);
+        return in_array($payable->payment_type, ['EXAMINATION_FEE', 'SERVICE_FEE', 'MEDICINE_FEE'], true);
     }
 
     public function displayStatus(): string

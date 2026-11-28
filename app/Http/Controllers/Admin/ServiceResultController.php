@@ -477,7 +477,7 @@ class ServiceResultController extends Controller
             ])
             ->findOrFail($id);
 
-        abort_if($result->serviceOrderItem->serviceOrder->medicalVisit->status?->name === 'COMPLETED',
+        abort_if(in_array($result->serviceOrderItem->serviceOrder->medicalVisit->status?->name, ['COMPLETED', 'INACTIVE'], true),
             403, 'Lượt khám đã hoàn tất, không thể sửa trực tiếp kết quả dịch vụ.');
 
         $verifiers = User::eligibleResultVerifier()->with('doctor:id,user_id,doctor_code,full_name')->orderBy('business_code')->get(['id', 'business_code']);
@@ -556,7 +556,7 @@ class ServiceResultController extends Controller
             ) {
                 $visit = MedicalVisit::with('status')->whereKey($result->serviceOrderItem->serviceOrder->medical_visit_id)
                     ->lockForUpdate()->firstOrFail();
-                if ($visit->status?->name === 'COMPLETED') {
+                if (in_array($visit->status?->name, ['COMPLETED', 'INACTIVE'], true)) {
                     throw ValidationException::withMessages(['result' => 'Lượt khám đã hoàn tất, không thể sửa trực tiếp kết quả dịch vụ.']);
                 }
                 $visit->assertServiceDataWritable();

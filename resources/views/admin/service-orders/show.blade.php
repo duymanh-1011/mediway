@@ -303,8 +303,11 @@
                             ? (bool) $payable->allows_service_execution
                             : false;
 
+                    if ($payable) {
+                        $payable->setRelation('medicalVisit', $order->medicalVisit);
+                    }
                     $canPay =
-                        $payable
+                        $payable && !app(\App\Services\AppointmentPaymentDateGuard::class)->unavailableReason($payable)
                         &&
                         in_array(
                             $paymentStatusName,
@@ -315,7 +318,7 @@
                             true
                         );
 
-                    $visitWritable = $order->medicalVisit?->status?->name !== 'COMPLETED'
+                    $visitWritable = !in_array($order->medicalVisit?->status?->name, ['COMPLETED', 'INACTIVE'], true)
                         && ! $order->medicalVisit?->appointment?->isScheduledInFuture();
                     $canStart = $visitWritable &&
                         $serviceStatusName === 'PENDING'

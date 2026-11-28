@@ -86,8 +86,10 @@ class ReceiptViewData
 
         $firstPayable = $payment->items->first()->payable;
         $isExam = $firstPayable?->payment_type === 'EXAMINATION_FEE';
-        abort_if($isExam && $payment->items->count() !== 1, 422, 'Phiếu thu QR phí khám phải có một khoản thu.');
-        $expectedType = $isExam ? 'EXAMINATION_FEE' : 'SERVICE_FEE';
+        $expectedType = $firstPayable?->payment_type;
+        $medicine = $expectedType === 'MEDICINE_FEE';
+        abort_unless($firstPayable && QrPayment::supports($firstPayable), 422);
+        abort_if(($isExam || $medicine) && $payment->items->count() !== 1, 422, 'Phiếu QR phí khám hoặc tiền thuốc phải có một khoản thu.');
         $lines = $payment->items->map(function ($item) use ($payment, $allocations, $isExam, $expectedType): array {
             $payable = $item->payable;
             $allocation = $allocations->get($item->payable_id);
@@ -107,11 +109,12 @@ class ReceiptViewData
         });
 
         return [
-            'receiptType' => $isExam ? 'exam' : 'service',
+            'receiptType' => $medicine ? 'prescription' : ($isExam ? 'exam' : 'service'),
+            ...($medicine ? app(ReceiptDataBuilder::class)->build($firstPayable, 'prescription') : []),
             'receiptNumber' => (string) $payment->order_code,
             'receiptAmount' => $payment->amount,
             'receiptPaidAt' => $payment->paid_at,
-            'receiptLines' => $lines,
+            'receiptLines' => $medicine ? null : $lines,
             'receiptIdentifiers' => [
                 'Phương thức:' => 'Chuyển khoản QR',
                 'Mã tham chiếu:' => $payment->provider_reference,

@@ -12,6 +12,7 @@ class ServiceOrderItem extends Model
     public const RESOLVED_STATUSES = ['COMPLETED', 'CANCELLED'];
 
     public const TECHNICAL_STAGES = [
+        'INACTIVE' => 'Lượt khám đã ngừng hoạt động',
         'READY' => 'Sẵn sàng thực hiện',
         'WAITING_PAYMENT' => 'Chờ thanh toán',
         'PROCESSING' => 'Đang thực hiện',
@@ -39,6 +40,12 @@ class ServiceOrderItem extends Model
         'completed_at' => 'datetime',
     ];
 
+    public function scopePerformed(Builder $items): Builder
+    {
+        return $items->where(fn ($q) => $q->whereNotNull('started_at')->orWhereNotNull('completed_at')
+            ->orWhereHas('result')->orWhereHas('serviceStatus', fn ($s) => $s->whereIn('name', ['PROCESSING', 'COMPLETED'])));
+    }
+
     public function scopeUnresolved(Builder $query): Builder
     {
         return $query->whereHas('serviceStatus', fn (Builder $status): Builder => $status->whereNotIn('name', self::RESOLVED_STATUSES));
@@ -54,7 +61,7 @@ class ServiceOrderItem extends Model
     {
         return in_array($this->serviceStatus?->name, ['PENDING', 'CANCELLED'], true)
             && ($this->serviceStatus?->name === 'CANCELLED' || $this->serviceStatus?->allows_transition)
-            && ! $this->started_at && ! $this->result;
+            && ! $this->started_at && ! $this->completed_at && ! $this->result;
     }
 
     public function technicalStage(): string
@@ -62,6 +69,9 @@ class ServiceOrderItem extends Model
         $status = $this->serviceStatus?->name;
         if ($this->serviceOrder?->status === 'CANCELLED') {
             return 'CANCELLED';
+        }
+        if ($status === 'PENDING' && $this->serviceOrder?->medicalVisit?->status?->name === 'INACTIVE') {
+            return 'INACTIVE';
         }
         if ($status === 'PENDING') {
             return $this->payable?->paymentStatus?->allows_service_execution ? 'READY' : 'WAITING_PAYMENT';

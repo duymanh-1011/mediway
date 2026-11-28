@@ -83,6 +83,7 @@ class PaymentCollectionController extends Controller
         $payables = $isService
             ? Payable::query()->outstandingServiceFeesForVisit($payable->medicalVisit)
                 ->with('serviceOrderItem.medicalService')->orderBy('id')->get()
+                ->reject(fn ($fee) => $fee->isOverdue())->values()
             : collect([$payable]);
 
         $activeQr = QrPayment::supports($payable)

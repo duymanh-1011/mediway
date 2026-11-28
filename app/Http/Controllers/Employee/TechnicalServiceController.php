@@ -117,6 +117,15 @@ class TechnicalServiceController extends Controller
 
             return;
         }
+        if ($stage === 'INACTIVE') {
+            $items->whereHas('serviceStatus', fn ($q) => $q->where('name', 'PENDING'))
+                ->whereHas('serviceOrder.medicalVisit.status', fn ($q) => $q->where('name', 'INACTIVE'))
+                ->whereDoesntHave('serviceOrder', $cancelledOrder);
+            return;
+        }
+        if (in_array($stage, ['READY', 'WAITING_PAYMENT'], true)) {
+            $items->whereDoesntHave('serviceOrder.medicalVisit.status', fn ($q) => $q->where('name', 'INACTIVE'));
+        }
         $hasStatus($items)->whereDoesntHave('serviceOrder', $cancelledOrder);
         $paid = fn ($query) => $query->where('allows_service_execution', true);
         if ($stage === 'READY') {
@@ -132,6 +141,7 @@ class TechnicalServiceController extends Controller
         $shortcutGroups = $this->shortcutGroups($request);
         $withCurrentOrders = fn ($services) => $services->withCount([
             'serviceOrderItems as current_order_count' => fn (Builder $items) => $this->constrainToExecutor($items, $employee)->unresolved()
+                ->whereDoesntHave('serviceOrder.medicalVisit.status', fn ($q) => $q->where('name', 'INACTIVE'))
                 ->whereDoesntHave('serviceOrder', fn ($order) => $order->where('status', 'CANCELLED')),
         ])->orderBy('medical_services.display_order')->orderBy('medical_services.name');
 
@@ -164,7 +174,7 @@ class TechnicalServiceController extends Controller
     {
         return [
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', 'in:PENDING,READY,WAITING_PAYMENT,PROCESSING,COMPLETED,CANCELLED'],
+            'status' => ['nullable', 'in:PENDING,READY,WAITING_PAYMENT,PROCESSING,COMPLETED,CANCELLED,INACTIVE'],
         ];
     }
 
@@ -203,7 +213,7 @@ class TechnicalServiceController extends Controller
         $filters = $urlFilters + ['q' => $search->keyword()];
         // Tìm chỉ định theo mã phiếu hoặc thông tin bệnh nhân trong phạm vi nhân viên được xem.
         $items = $this->constrainToExecutor($service->serviceOrderItems()->getQuery(), $employee)
-            ->with(['serviceStatus', 'serviceOrder.medicalVisit.patient', 'payable.paymentStatus'])
+            ->with(['serviceStatus', 'serviceOrder.medicalVisit.patient', 'serviceOrder.medicalVisit.status', 'payable.paymentStatus'])
             ->when($filters['q'] ?? null, function (Builder $items, string $search) {
                 $term = trim($search);
                 $keyword = '%'.$term.'%';

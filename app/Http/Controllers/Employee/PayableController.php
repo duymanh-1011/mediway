@@ -26,6 +26,13 @@ class PayableController extends Controller
         return $query;
     }
 
+    public function cancel(\App\Http\Requests\Admin\CancelPayableRequest $request, Payable $payable, \App\Services\PayableCancellation $service)
+    {
+        $service->cancel($payable, trim($request->validated('cancel_reason')), $request);
+
+        return back()->with('success', 'Đã hủy khoản thu '.$payable->payable_code.'.');
+    }
+
     public function filter(Request $request)
     {
         $sessionKey = self::searchSessionKey($request);
@@ -111,8 +118,8 @@ class PayableController extends Controller
         // Lấy dữ liệu khoản thu và quan hệ
         $query = Payable::query()->with([
             'medicalVisit.patient:id,patient_code,full_name',
-            'medicalVisit.appointment',
-            'serviceOrderItem.serviceStatus',
+            'medicalVisit.appointment', 'medicalVisit.status', 'activeQrPayments',
+            'serviceOrderItem.serviceStatus', 'serviceOrderItem.result',
             'serviceOrderItem.medicalService',
             'transactions' => fn($transaction) =>
             $transaction
@@ -267,9 +274,9 @@ class PayableController extends Controller
         // Lấy dữ liệu bệnh nhân, trạng thái và lịch sử thu
         $payable->load([
             'medicalVisit.patient',
-            'medicalVisit.appointment',
+            'medicalVisit.appointment', 'medicalVisit.status', 'activeQrPayments',
             'paymentStatus',
-            'serviceOrderItem.serviceStatus',
+            'serviceOrderItem.serviceStatus', 'serviceOrderItem.result',
             'serviceOrderItem.medicalService',
             'transactions' => fn($query) => $query
                 ->with('collector:id,employee_code,full_name')

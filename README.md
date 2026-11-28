@@ -70,3 +70,5 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Khoản thu và lượt khám được rà soát từ 00:00 theo giờ Việt Nam, sau đó mỗi 5 phút để xử lý bù khi máy chủ hoạt động trở lại. Dùng cùng Laravel scheduler ở trên. Lệnh `php artisan care:expire-overnight --dry-run` đếm các khoản và lượt quá ngày. Phiếu QR chờ kết quả ngân hàng được đối soát trước khi hủy khoản thu.
+Ở môi trường local (Laragon), yêu cầu đầu tiên của tài khoản đã đăng nhập mỗi ngày cũng chạy bù nếu máy đã tắt qua đêm. Để xử lý đúng nửa đêm khi không có người truy cập, giữ Laravel scheduler hoạt động.

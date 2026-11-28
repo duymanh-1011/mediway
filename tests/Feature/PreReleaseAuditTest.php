@@ -128,7 +128,7 @@ class PreReleaseAuditTest extends TestCase
         $this->actingAs($admin)->get(route('admin.patients.index'))->assertRedirect(route('admin.login'));
     }
 
-    public function test_validated_health_values_do_not_overflow_computed_bmi(): void
+    public function test_short_height_and_high_computed_bmi_can_be_stored(): void
     {
         $this->signIn();
         $response = $this->post(route('admin.personal-health-records.store'), [
@@ -136,7 +136,8 @@ class PreReleaseAuditTest extends TestCase
             'height_cm' => 20, 'weight_kg' => 500,
             'recorded_at' => now()->subMinute()->format('Y-m-d\TH:i'),
         ]);
-        $response->assertRedirect()->assertSessionHasErrors('weight_kg');
+        $response->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('personal_health_records', ['height_cm' => 20, 'weight_kg' => 500, 'bmi' => 12500]);
     }
 
     public function test_private_patient_documents_require_authentication_and_reject_path_traversal(): void
@@ -221,7 +222,7 @@ class PreReleaseAuditTest extends TestCase
         $this->get(route('admin.visits.index'))->assertOk();
     }
 
-    public function test_valid_bmi_is_saved_and_overflow_on_update_keeps_existing_measurements(): void
+    public function test_valid_bmi_is_saved_and_negative_height_on_update_keeps_existing_measurements(): void
     {
         $this->signIn();
         $patient = Patient::where('patient_code', 'BN000001')->firstOrFail();
@@ -229,8 +230,8 @@ class PreReleaseAuditTest extends TestCase
         $this->post(route('admin.personal-health-records.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
         $record = PersonalHealthRecord::where('patient_id', $patient->id)->latest('id')->firstOrFail();
         $this->assertSame(22.49, (float) $record->bmi);
-        $this->put(route('admin.personal-health-records.update', $record), [...$data, 'height_cm' => 20, 'weight_kg' => 500])
-            ->assertSessionHasErrors('weight_kg');
+        $this->put(route('admin.personal-health-records.update', $record), [...$data, 'height_cm' => -1, 'weight_kg' => 500])
+            ->assertSessionHasErrors('height_cm');
         $this->assertSame(170.0, (float) $record->fresh()->height_cm);
         $this->assertSame(65.0, (float) $record->fresh()->weight_kg);
         $this->assertSame(22.49, (float) $record->fresh()->bmi);

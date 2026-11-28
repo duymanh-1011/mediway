@@ -41,6 +41,11 @@ class AdminViewsTest extends TestCase
             'payment-statuses' => 'payment_statuses', 'service-orders' => 'service_orders', 'service-results' => 'service_results',
             'prescriptions' => 'prescriptions', 'payables' => 'payables', 'payment-transactions' => 'payment_transactions', 'audit-logs' => 'audit_logs',
         ];
+        $fee = Payable::where('payable_code', 'PT000012')->sole();
+        $qr = \App\Models\QrPayment::create(['medical_visit_id' => $fee->medical_visit_id,
+            'created_by_employee_id' => \App\Models\Employee::where('employee_code', 'NV000004')->sole()->id,
+            'provider' => 'demo', 'order_code' => 1234567890, 'status' => 'PENDING', 'amount' => (int) $fee->amount, 'expires_at' => now()->addMinutes(10)]);
+        $qr->items()->create(['payable_id' => $fee->id, 'description' => 'Dịch vụ', 'amount' => (int) $fee->amount]);
         $checked = 0;
         foreach (Route::getRoutes() as $route) {
             $name = $route->getName();
@@ -54,6 +59,7 @@ class AdminViewsTest extends TestCase
             $parameters = [];
             foreach ($route->parameterNames() as $parameter) {
                 $table = match ($parameter) {
+                    'payment' => 'qr_payments',
                     'visit', 'medicalVisit' => 'medical_visits',
                     'doctorSchedule' => 'doctor_schedules', 'appointmentTimeSlot' => 'appointment_time_slots',
                     'serviceOrderItem' => 'service_order_items', 'payable' => 'payables',
@@ -67,7 +73,7 @@ class AdminViewsTest extends TestCase
                 $this->withoutExceptionHandling()->get(route($name, $parameters));
             }
             $this->assertLessThan(500, $response->getStatusCode(), $name.': '.substr(strip_tags($response->getContent()), 0, 300));
-            if ($response->getStatusCode() === 200) {
+            if ($response->getStatusCode() === 200 && str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
                 $text = $this->interfaceText($response->getContent());
                 preg_match_all(self::UNTRANSLATED_UI_PATTERN, $text, $matches);
                 $this->assertSame([], array_values(array_unique($matches[0])), 'Nhãn chưa Việt hóa: '.$name);

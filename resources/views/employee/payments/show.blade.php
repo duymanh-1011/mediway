@@ -94,8 +94,13 @@
 
     </section>
 
+    @if ($canCollect && $payable->activeQrPayments->isEmpty() && app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.collect', session('employee_workspace_mode')) && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled()))
+        @include('employee.payments._cancel')
+    @endif
     {{-- NÚT THU TIỀN --}}
-    @if ($canCollect && ! $dateReason)
+    @if ($activeQr = $payable->activeQrPayments->first())
+        <a class="portal-btn portal-btn--primary" href="{{ route('employee.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
+    @elseif ($canCollect && ! $dateReason)
         <div class="actions">
             <a
                 class="portal-btn portal-btn--primary"

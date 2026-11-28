@@ -3284,3 +3284,4 @@ body.admin-ui .admin-content .admin-lookup-chip { min-height: 28px; padding: 4px
 .result-template-field { margin: 12px 0; padding: 16px; }
 .result-template-field .form-group > label:not(.form-label) { display: flex; align-items: center; gap: 8px; }
 .result-template-field .form-group input[type="checkbox"] { width: 16px; height: 16px; }
+#service-order-list { max-height: min(52vh, 32rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .35rem; border: 1px solid #d7dfe9; border-radius: .75rem; }

@@ -9,16 +9,17 @@ final class PatientVisitServices
 {
     public function entries(MedicalVisit $visit): Collection
     {
-        $entries = $visit->serviceOrders->flatMap(fn ($order) => $order->items->map(function ($item) use ($order) {
+        $entries = $visit->serviceOrders->flatMap(fn ($order) => $order->items->map(function ($item) use ($order, $visit) {
             $group = $item->medicalService?->serviceGroups->sortBy('id')->first();
 
+            $inactive = $visit->status?->name === 'INACTIVE' && $item->serviceStatus?->name === 'PENDING';
             return [
                 'key' => (string) $item->id,
                 'group' => $group ? 'nhom-'.$group->id : 'khac',
                 'groupName' => $group?->name ?? 'Dịch vụ khác',
                 'name' => $item->medicalService?->name ?? 'Dịch vụ y tế',
-                'status' => $item->serviceStatus?->name,
-                'statusLabel' => $item->serviceStatus?->description,
+                'status' => $inactive ? 'INACTIVE' : $item->serviceStatus?->name,
+                'statusLabel' => $inactive ? 'Ngừng hoạt động' : $item->serviceStatus?->description,
                 'ordered' => $order->ordered_at,
                 'started' => $item->started_at,
                 'completed' => $item->completed_at,
@@ -39,6 +40,7 @@ final class PatientVisitServices
                 'groupName' => 'Khám bệnh',
                 'name' => $visit->specialty?->name ? 'Khám '.$visit->specialty->name : 'Khám bệnh',
                 'status' => match (true) {
+                    $visit->status?->name === 'INACTIVE' => 'INACTIVE',
                     $completed => 'COMPLETED',
                     $visit->status?->name === 'CANCELLED' => 'CANCELLED',
                     $visit->examination_started_at !== null => 'PROCESSING',

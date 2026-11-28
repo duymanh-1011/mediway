@@ -19,6 +19,9 @@ final class PrescriptionPayableService
         return DB::transaction(function () use ($prescription, $request, $patientId): Payable {
             // Khóa lượt rồi khóa đơn, dùng chung thứ tự cho Admin và bệnh nhân.
             $visit = MedicalVisit::with('status')->whereKey($prescription->medical_visit_id)->lockForUpdate()->firstOrFail();
+            if ($visit->status?->name === 'INACTIVE') {
+                throw ValidationException::withMessages(['confirm_purchase' => 'Lượt khám đã ngừng hoạt động.']);
+            }
             if ($patientId !== null) {
                 abort_unless((int) $visit->patient_id === $patientId, 404);
                 if ($visit->status?->name !== 'COMPLETED') {

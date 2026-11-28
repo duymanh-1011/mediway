@@ -70,6 +70,24 @@ class Payable extends Model
         );
     }
 
+    public function activeQrPayments(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(QrPayment::class, 'qr_payment_items')->whereIn('qr_payments.status', QrPayment::BLOCKING);
+    }
+
+    public function isOverdue(): bool
+    {
+        $issued = $this->generated_at ?? $this->created_at;
+        return $issued && $issued->lt(today());
+    }
+
+    public function scopeOverdueUnpaid(Builder $query): Builder
+    {
+        return $query->whereRaw('COALESCE(generated_at, created_at) < ?', [today()->toDateTimeString()])
+            ->whereNull('paid_at')->whereHas('paymentStatus', fn ($s) => $s->whereIn('name', ['UNPAID', 'PENDING']))
+            ->whereDoesntHave('transactions', fn ($t) => $t->where('transaction_result', 'SUCCESS'));
+    }
+
     public function scopeOutstandingForPatient(Builder $query): Builder
     {
         return $query->where('amount', '>', 0)

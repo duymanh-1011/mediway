@@ -552,6 +552,9 @@ class ExaminationRoomQueueController extends Controller
     {
         MedicalVisit::whereKey($queue->medical_visit_id)->lockForUpdate()->firstOrFail();
         $queue = ExaminationRoomQueue::with(['status', 'medicalVisit.status'])->whereKey($queue->id)->lockForUpdate()->firstOrFail();
+        if ($queue->medicalVisit->status?->name === 'INACTIVE') {
+            throw ValidationException::withMessages(['queue' => 'Lượt khám đã ngừng hoạt động.']);
+        }
         if ($queue->medicalVisit->status?->name === 'COMPLETED') {
             throw ValidationException::withMessages(['queue' => 'Lượt khám đã hoàn tất, không thể tiếp tục thao tác hàng đợi.']);
         }

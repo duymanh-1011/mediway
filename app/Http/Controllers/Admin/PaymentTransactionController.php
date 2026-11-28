@@ -282,6 +282,12 @@ class PaymentTransactionController extends Controller
         | Trạng thái PAID
         |--------------------------------------------------------------------------
         */
+        if ($request->validated('payment_method') === 'QR') {
+            $collector = Employee::activeCashiers()->findOrFail($request->validated('collected_by_employee_id'));
+            $qr = app(\App\Services\QrPaymentService::class)->create($payable->medicalVisit, $collector, [$payable->id]);
+            return to_route('admin.payments.qr.show', $qr);
+        }
+
         $transaction = app(\App\Services\PaymentCollectionService::class)->collect($request, $payable, $request->validated());
         return redirect()
             ->route(

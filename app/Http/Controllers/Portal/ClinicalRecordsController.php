@@ -60,7 +60,7 @@ class ClinicalRecordsController extends Controller
         $groupFilter = $request->query('nhom');
         $groupFilter = is_string($groupFilter) && $groups->has($groupFilter) ? $groupFilter : '';
         $statusFilter = $request->query('trang-thai');
-        $statusFilter = in_array($statusFilter, ['COMPLETED', 'PROCESSING', 'PENDING', 'CANCELLED'], true) ? $statusFilter : '';
+        $statusFilter = in_array($statusFilter, ['COMPLETED', 'PROCESSING', 'PENDING', 'CANCELLED', 'INACTIVE'], true) ? $statusFilter : '';
         $sort = $request->query('sap-xep') === 'moi-nhat' ? 'moi-nhat' : 'theo-nhom';
         $opened = $request->query('dich-vu');
         $opened = is_string($opened) ? $opened : '';
@@ -76,7 +76,8 @@ class ClinicalRecordsController extends Controller
                 'date' => $transaction->confirmed_at ?? $transaction->paid_at ?? $transaction->started_at ?? $transaction->created_at,
             ]);
         })->sortByDesc(fn ($payment) => $payment['date']?->timestamp ?? 0)
-            ->map(fn ($payment) => [...$payment, 'can_print' => $payment['transaction']->payment_method === 'CASH'
+            ->map(fn ($payment) => [...$payment, 'can_print' => ($payment['transaction']->payment_method === 'CASH'
+                || ($payment['transaction']->payment_method === 'QR' && $payment['transaction']->qr_payment_id))
                 && ($payment['payable']->payment_type !== 'MEDICINE_FEE'
                     || ($record->prescription && (int) $record->prescription->id === (int) $payment['payable']->prescription_id))]);
 
@@ -92,7 +93,8 @@ class ClinicalRecordsController extends Controller
 
         $receipt = PaymentTransaction::query()
             ->where('transaction_result', 'SUCCESS')
-            ->where('payment_method', 'CASH')
+            ->where(fn ($q) => $q->where('payment_method', 'CASH')->orWhere(fn ($qr) => $qr
+                ->where('payment_method', 'QR')->whereHas('qrPayment', fn ($payment) => $payment->where('medical_visit_id', $visit)->where('status', 'PAID'))))
             ->whereHas('payable.medicalVisit', fn ($record) => $record->whereKey($visit)->where('patient_id', $patient->id))
             ->with(['collector:id,full_name', 'payable.medicalVisit.status', 'payable.serviceOrderItem.medicalService'])
             ->findOrFail($transaction);
@@ -105,8 +107,11 @@ class ClinicalRecordsController extends Controller
                 ->firstOrFail();
         }
 
+        $builder = app(\App\Support\Payments\ReceiptViewData::class);
+        $data = $receipt->payment_method === 'QR' ? $builder->buildForQr($receipt->qrPayment) : $builder->build($receipt);
+
         return response()->view('employee.payments.receipt', [
-            ...app(\App\Support\Payments\ReceiptViewData::class)->build($receipt),
+            ...$data,
             'receiptBackUrl' => route('patient.results.visit', ['visit' => $visit, 'tab' => 'giay-to']),
             'receiptBackLabel' => 'Quay lại giấy tờ',
         ])->header('Cache-Control', 'private, no-store');

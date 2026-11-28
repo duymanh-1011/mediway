@@ -1,4 +1,4 @@
-@extends('employee.layout')
+@extends(request()->routeIs('admin.*') ? 'admin.layouts.app' : 'employee.layout')
 
 @section('title', 'Ghi nhận thanh toán')
 
@@ -12,7 +12,9 @@
         $awaitingPayment = in_array($payment->status, ['CREATING', 'PENDING'], true);
         $expired = $payment->expires_at->isPast();
         $hasCode = $payment->status === 'PENDING' && $payment->qr_payload && ! $expired;
-        $backUrl = route('employee.payments.show', $firstPayable);
+        $adminQr = request()->routeIs('admin.*');
+        $qrRoutes = ($adminQr ? 'admin' : 'employee').'.payments.qr.';
+        $backUrl = route($adminQr ? 'admin.payables.show' : 'employee.payments.show', $firstPayable);
     @endphp
 
     <x-employee.payment-collection
@@ -40,7 +42,7 @@
         <x-slot:paymentPanel>
             <div class="f08-qr-panel"
                 @if ($awaitingPayment)
-                    data-qr-status-url="{{ route('employee.payments.qr.status', $payment) }}"
+                    data-qr-status-url="{{ route($qrRoutes.'status', $payment) }}"
                     data-qr-status="{{ $payment->status }}"
                     data-qr-expired="{{ (int) $expired }}"
                     data-qr-review="{{ (int) (bool) $payment->review_reason }}"
@@ -77,22 +79,22 @@
 
                 @if ($payment->status === 'PAID')
                     <div class="f08-qr-actions">
-                        <a class="f08-btn f08-btn-primary" href="{{ route('employee.payments.qr.receipt', $payment) }}">Xem hóa đơn</a>
+                        <a class="f08-btn f08-btn-primary" href="{{ route($qrRoutes.'receipt', $payment) }}">Xem hóa đơn</a>
                     </div>
                 @elseif ($awaitingPayment)
                     <div class="f08-qr-actions">
                         @if ($payment->provider === 'demo' && ! $expired)
-                            <form method="post" action="{{ route('employee.payments.qr.simulate', $payment) }}">
+                            <form method="post" action="{{ route($qrRoutes.'simulate', $payment) }}">
                                 @csrf
                                 <button class="f08-btn f08-btn-primary" type="submit">Mô phỏng đã nhận tiền</button>
                             </form>
                         @elseif ($payment->provider === 'payos')
-                            <form method="post" action="{{ route('employee.payments.qr.verify', $payment) }}">
+                            <form method="post" action="{{ route($qrRoutes.'verify', $payment) }}">
                                 @csrf
                                 <button class="f08-btn f08-btn-primary" type="submit">Kiểm tra giao dịch</button>
                             </form>
                         @endif
-                        <form method="post" action="{{ route('employee.payments.qr.cancel', $payment) }}">
+                        <form method="post" action="{{ route($qrRoutes.'cancel', $payment) }}">
                             @csrf
                             <button class="f08-btn f08-btn-secondary" type="submit">Hủy mã QR</button>
                         </form>

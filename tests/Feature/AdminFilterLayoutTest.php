@@ -81,7 +81,7 @@ class AdminFilterLayoutTest extends TestCase
                 $checked++;
             }
         }
-        $this->assertSame(37, $checked);
+        $this->assertSame(38, $checked);
     }
 
     public function test_filter_values_results_and_reset_link_are_preserved(): void

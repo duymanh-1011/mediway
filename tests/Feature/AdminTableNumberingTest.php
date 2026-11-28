@@ -66,8 +66,10 @@ class AdminTableNumberingTest extends TestCase
             'specialties' => 'specialties', 'disease-groups' => 'disease_groups', 'service-groups' => 'service_groups',
             'roles' => 'roles', 'patients' => 'patients', 'medicines' => 'medicines', 'payables' => 'payables',
             'medical-services' => 'medical_services', 'examination-rooms' => 'examination_rooms', 'prescriptions' => 'prescriptions',
-            'service-results' => 'service_results',
+            'service-results' => 'service_results', 'service-result-templates' => 'service_result_templates',
         ];
+        $template = \App\Models\ServiceResultTemplate::firstOrFail();
+        $template->medicalServices()->syncWithoutDetaching([\App\Models\MedicalService::firstOrFail()->id]);
         $checked = 0;
         foreach (glob(resource_path('views/admin/*/*.blade.php')) as $file) {
             $tableCount = substr_count(file_get_contents($file), '<table') + substr_count(file_get_contents($file), "partials.status-list'");
@@ -113,7 +115,7 @@ class AdminTableNumberingTest extends TestCase
                 $checked++;
             }
         }
-        $this->assertSame(55, $checked);
+        $this->assertSame(57, $checked);
     }
 
     public function test_row_numbers_continue_on_the_second_page_and_restart_for_filtered_results(): void

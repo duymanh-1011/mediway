@@ -229,6 +229,19 @@ class CashierQrPaymentTest extends TestCase
         $this->assertSame('UNPAID', $this->first->fresh()->paymentStatus->name);
     }
 
+    public function test_transfer_received_before_midnight_is_paid_when_notification_arrives_next_day(): void
+    {
+        $this->travelTo(now()->setTime(23, 59, 30));
+        $payment = $this->createPayOsQr();
+        $payload = $this->transfer($payment, 270000);
+        $this->travel(31)->seconds();
+        $this->postJson(route('payments.webhooks.payos'), $payload)->assertOk();
+        $this->assertSame('PAID', $payment->fresh()->status);
+        $this->artisan('care:expire-overnight')->assertSuccessful();
+        $this->assertSame('PAID', $this->first->fresh()->paymentStatus->name);
+        $this->assertSame('PAID', $this->second->fresh()->paymentStatus->name);
+    }
+
     private function createQr(array $ids): QrPayment
     {
         $this->post(route('employee.payments.qr.store', $this->first->medical_visit_id), ['payable_ids' => $ids])

@@ -278,16 +278,9 @@
                         Tiền mặt
                     </option>
 
-                    <option
-                        value="QR" disabled
-                        @selected(
-                            old('payment_method')
-                            ===
-                            'QR'
-                        )
-                    >
-                        QR — chưa hỗ trợ xác minh tiền về
-                    </option>
+                    @if(\App\Services\QrPaymentService::driver() && \App\Models\QrPayment::supports($payable))
+                        <option value="QR" @selected(old('payment_method') === 'QR')>Chuyển khoản QR</option>
+                    @endif
 
                 </select>
 @error('payment_method')<div class="field-error">{{ $message }}</div>@enderror
@@ -336,6 +329,7 @@
             @error('collected_by_employee_id')<div class="field-error">{{ $message }}</div>@enderror
         </div>
 
+        <fieldset data-cash-details style="border:0;margin:0;padding:0">
         <div class="form-group section-field">
 
             <label for="provider_transaction_code">
@@ -398,7 +392,8 @@
         </div>
 
 
-        <div class="payment-warning">
+        </fieldset>
+        <div class="payment-warning" data-cash-confirmation>
 
             <strong>
                 Xác nhận giao dịch
@@ -441,11 +436,25 @@
                 type="submit"
                 class="admin-btn admin-btn-primary"
             >
-                Xác nhận thanh toán
+                Tiếp tục thanh toán
             </button>
 
         </div>
 
     </form>
+
+    <script>
+        const method = document.querySelector('#payment_method');
+        const confirmation = document.querySelector('[data-cash-confirmation]');
+        function updateConfirmation() {
+            confirmation.hidden = method.value === 'QR';
+            confirmation.querySelector('input').disabled = confirmation.hidden;
+            const cashDetails = document.querySelector('[data-cash-details]');
+            cashDetails.hidden = confirmation.hidden;
+            cashDetails.disabled = confirmation.hidden;
+        }
+        method.addEventListener('change', updateConfirmation);
+        updateConfirmation();
+    </script>
 
 @endsection

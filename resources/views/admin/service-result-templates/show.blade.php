@@ -71,8 +71,12 @@
         </div>
         @if ($serviceResultTemplate->medicalServices->isNotEmpty())
             <div class="table-responsive"><table class="admin-table">
-                <thead><tr><th scope="col">Mã dịch vụ</th><th scope="col">Tên dịch vụ</th><th scope="col">Trạng thái</th></tr></thead>
-                <tbody>@foreach ($serviceResultTemplate->medicalServices as $service)<tr><td><strong>{{ $service->service_code }}</strong></td><td>{{ $service->name }}</td><td>@include('admin.layouts.partials.status-badge', ['badgeCode' => $service->status])</td></tr>@endforeach</tbody>
+                <thead><tr><th scope="col">STT</th><th scope="col">Mã dịch vụ</th><th scope="col">Tên dịch vụ</th><th scope="col">Trạng thái</th></tr></thead>
+                <tbody>
+                    @foreach ($serviceResultTemplate->medicalServices as $service)
+                        <tr><td class="admin-row-number">{{ $loop->iteration }}</td><td><strong>{{ $service->service_code }}</strong></td><td>{{ $service->name }}</td><td>@include('admin.layouts.partials.status-badge', ['badgeCode' => $service->status])</td></tr>
+                    @endforeach
+                </tbody>
             </table></div>
         @else
             <div class="template-empty-state"><strong>Chưa có dịch vụ được gán</strong><span>Chỉnh sửa mẫu để chọn dịch vụ sẽ sử dụng cấu trúc phiếu này.</span><a class="admin-btn admin-btn-secondary" href="{{ route('admin.service-result-templates.edit', $serviceResultTemplate) }}">Chỉnh sửa mẫu</a></div>

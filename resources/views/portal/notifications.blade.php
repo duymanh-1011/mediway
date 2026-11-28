@@ -17,17 +17,31 @@
             </nav>
             <div class="notification-page__content" aria-label="Danh sách thông báo">
                 @forelse ($items as $item)
-                    <form method="POST" action="{{ route('patient.notifications.open') }}">
-                        @csrf
-                        <input type="hidden" name="notification_key" value="{{ $item['key'] }}">
-                    <button class="notification-item" type="submit">
-                        <span class="notification-item__body"><span class="notification-item__category">{{ $item['category'] }}</span><strong>{{ $item['title'] }}</strong><span>{{ $item['description'] }}</span></span>
-                        @if ($item['time'])<time datetime="{{ $item['time']->toIso8601String() }}">{{ $item['time']->format('H:i d/m/Y') }}</time>@endif
-                    </button>
-                    </form>
+                    <article @class(['inbox-item', 'is-unread' => !$item->read_at])>
+                        <form method="post" action="{{ route('patient.notifications.open') }}">
+                            @csrf
+                            <input type="hidden" name="notification_key" value="{{ $item->event_key }}">
+                            <button class="notification-item" type="submit">
+                                <span class="notification-item__body">
+                                    <span class="notification-item__category">{{ $item->category }} · {{ $item->read_at ? 'Đã đọc' : 'Chưa đọc' }}</span>
+                                    <strong>{{ $item->title }}</strong><span>{{ $item->description }}</span>
+                                </span>
+                                <time>{{ \Illuminate\Support\Carbon::parse($item->occurred_at)->format('H:i d/m/Y') }}</time>
+                            </button>
+                        </form>
+                        <details class="inbox-actions" name="notification-menu">
+                            <summary aria-label="Tùy chọn thông báo {{ $item->title }}">⋯</summary>
+                            <form method="post" action="{{ route('patient.notifications.destroy') }}">
+                                @csrf @method('DELETE')
+                                <input type="hidden" name="notification_key" value="{{ $item->event_key }}">
+                                <button type="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg> Xóa</button>
+                            </form>
+                        </details>
+                    </article>
                 @empty
                     <x-portal.empty-state title="Chưa có thông báo" />
                 @endforelse
+                {{ $items->links() }}
             </div>
         </div>
     </div>

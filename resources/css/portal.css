@@ -164,3 +164,18 @@ body.portal-body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;font-size:15p
 .clinical-result-table-wrap table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px; }
 .clinical-result-table-wrap :is(th, td) { padding: 9px 11px; border-bottom: 1px solid var(--portal-line); text-align: left; vertical-align: top; }
 .clinical-result-table-wrap th { background: var(--portal-accent); color: var(--portal-ink); font-weight: 700; }
+.measurement-entry { margin-bottom: 1rem; }
+.measurement-entry form { margin-top: 1rem; }
+.measurement-entry .hr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin: .75rem 0 1.25rem; }
+.measurement-entry .hr-field { display: grid; gap: .3rem; align-content: start; }
+.measurement-entry .hr-full { grid-column: 1 / -1; }
+.measurement-entry :is(input, textarea) { padding: .65rem; width: 100%; border: 1px solid #b7c6d8; border-radius: .5rem; }
+.measurement-entry .hr-error { color: #a42323; }
+.inbox-item { position: relative; border-inline-start: 4px solid transparent; }
+.inbox-item.is-unread { border-inline-start-color: #285ad7; background: #f1f6ff; }
+.portal-body .inbox-item button.notification-item { padding-inline-end: 3.5rem; }
+.inbox-actions { position: absolute; inset: .65rem .65rem auto auto; }
+.inbox-actions summary { cursor: pointer; list-style: none; text-align: center; font-size: 1.35rem; width: 2.2rem; border-radius: .4rem; }
+.inbox-actions[open] { z-index: 2; }
+.inbox-actions form { position: absolute; right: 0; border: 1px solid var(--portal-line); border-radius: .4rem; background: white; box-shadow: 0 4px 15px #17325a20; }
+.inbox-actions button { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; color: #a42323; cursor: pointer; }

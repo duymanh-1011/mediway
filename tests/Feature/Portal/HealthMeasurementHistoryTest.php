@@ -62,6 +62,25 @@ class HealthMeasurementHistoryTest extends TestCase
             $records->map(fn ($record) => $record->recorded_at->format('Y-m-d'))->all());
     }
 
+    public function test_patient_records_all_measurements_only_on_their_own_profile(): void
+    {
+        $user = User::where('business_code', 'BN000001')->sole();
+        $other = User::where('business_code', 'BN000002')->sole();
+        $this->actingAs($user);
+        $data = ['patient_id' => $other->patient->id, 'height_cm' => 0, 'weight_kg' => 5,
+            'systolic_blood_pressure' => 115, 'diastolic_blood_pressure' => 70, 'heart_rate' => 80,
+            'body_temperature' => 36.5, 'spo2' => 97, 'respiratory_rate' => 18, 'blood_glucose' => 5.2,
+            'notes' => 'Lần tự đo', 'recorded_at' => now()->subMinute()->format('Y-m-d\TH:i')];
+        $this->post(route('patient.health-history.store'), $data)->assertRedirect(route('patient.health-history'))->assertSessionHasNoErrors();
+        $record = PersonalHealthRecord::where('patient_notes', 'Lần tự đo')->sole();
+        $this->assertSame($user->patient->id, $record->patient_id);
+        $this->assertNull($record->bmi);
+        $this->get(route('patient.health-history'))->assertSeeText('Lần tự đo')->assertSeeText('Bạn tự đo');
+        $this->assertSame('5.20', $record->blood_glucose);
+        $this->post(route('patient.health-history.store'), [...$data, 'height_cm' => -1])->assertSessionHasErrors('height_cm');
+        $this->post(route('patient.health-history.store'), [...$data, 'height_cm' => 310])->assertSessionHasNoErrors();
+    }
+
     public function test_empty_history_has_a_clear_message(): void
     {
         $patient = User::where('business_code', 'BN000001')->firstOrFail();

@@ -52,7 +52,7 @@ class QrPaymentController extends Controller
         $payment->load(['medicalVisit.patient', 'creator', 'items.payable:id,medical_visit_id,payment_type,payable_code']);
 
         return response()->view('employee.payments.qr-show', [
-            'payment' => $payment, 'employee' => $this->employee($request),
+            'payment' => $payment, 'employee' => $request->routeIs('admin.*') ? null : $this->employee($request),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -68,14 +68,14 @@ class QrPaymentController extends Controller
     {
         $service->simulate($payment);
 
-        return to_route('employee.payments.qr.show', $payment);
+        return to_route($this->qrRoute('show'), $payment);
     }
 
     public function verify(QrPayment $payment, QrPaymentService $service)
     {
         $service->refresh($payment);
 
-        return to_route('employee.payments.qr.show', $payment);
+        return to_route($this->qrRoute('show'), $payment);
     }
 
     public function cancel(QrPayment $payment, QrPaymentService $service)
@@ -84,14 +84,15 @@ class QrPaymentController extends Controller
 
         $payable = $payment->items()->firstOrFail()->payable;
 
-        return redirect(QrPaymentService::selectionUrl($payable));
+        return request()->routeIs('admin.*') ? to_route('admin.payables.show', $payable)
+            : redirect(QrPaymentService::selectionUrl($payable));
     }
 
     public function receipt(QrPayment $payment, ReceiptViewData $receipt)
     {
         return response()->view('employee.payments.receipt', [
             ...$receipt->buildForQr($payment),
-            'receiptBackUrl' => route('employee.payments.qr.show', $payment),
+            'receiptBackUrl' => route($this->qrRoute('show'), $payment),
             'receiptBackLabel' => 'Quay lại phiếu thanh toán',
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -104,6 +105,11 @@ class QrPaymentController extends Controller
         $service->verifyWebhook($payload);
 
         return response()->json(['received' => true]);
+    }
+
+    private function qrRoute(string $action): string
+    {
+        return (request()->routeIs('admin.*') ? 'admin' : 'employee').'.payments.qr.'.$action;
     }
 
     private function employee(Request $request): Employee

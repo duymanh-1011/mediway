@@ -8,7 +8,6 @@ use App\Http\Requests\Admin\UpdatePersonalHealthRecordRequest;
 use App\Models\Patient;
 use App\Models\PersonalHealthRecord;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -104,7 +103,7 @@ class PersonalHealthRecordController extends Controller
             }
 
             return PersonalHealthRecord::create(
-                $this->recordData($data, $patient)
+                PersonalHealthRecord::measurementData($data, $patient)
             );
         });
 
@@ -150,85 +149,12 @@ class PersonalHealthRecordController extends Controller
              * Chỉ cập nhật các chỉ số và thời gian ghi nhận.
              */
             $record->update(
-                $this->recordData($data, $patient)
+                PersonalHealthRecord::measurementData($data, $patient)
             );
         });
 
         return redirect()
             ->route('admin.personal-health-records.show', $personalHealthRecord)
             ->with('success', 'Đã cập nhật các chỉ số của lần đo.');
-    }
-
-    /**
-     * Chuẩn hóa dữ liệu và tự tính BMI.
-     * patient_code luôn được lấy từ bảng patients,
-     * không nhận từ form.
-     */
-    private function recordData(array $data, Patient $patient): array
-    {
-        $height = $this->nullableNumber($data['height_cm'] ?? null);
-        $weight = $this->nullableNumber($data['weight_kg'] ?? null);
-
-        $bmi = null;
-
-        if ($height !== null && $weight !== null && $height > 0) {
-            $heightInMeters = $height / 100;
-
-            $bmi = round(
-                $weight / ($heightInMeters * $heightInMeters),
-                2
-            );
-        }
-
-        return [
-            'patient_id' => $patient->id,
-            'patient_code' => $patient->patient_code,
-
-            'height_cm' => $height,
-            'weight_kg' => $weight,
-            'bmi' => $bmi,
-
-            'systolic_blood_pressure' => $data['systolic_blood_pressure'] ?? null,
-
-            'diastolic_blood_pressure' => $data['diastolic_blood_pressure'] ?? null,
-
-            'heart_rate' => $data['heart_rate'] ?? null,
-
-            'body_temperature' => $this->nullableNumber($data['body_temperature'] ?? null),
-
-            'spo2' => $this->nullableNumber($data['spo2'] ?? null),
-
-            'respiratory_rate' => $data['respiratory_rate'] ?? null,
-
-            'blood_glucose' => $this->nullableNumber($data['blood_glucose'] ?? null),
-
-            'recorded_at' => Carbon::createFromFormat(
-                '!Y-m-d H:i',
-                str_replace('T', ' ', $data['recorded_at']),
-                config('app.timezone')
-            ),
-
-            'notes' => $this->nullableText($data['notes'] ?? null),
-        ];
-    }
-
-    private function nullableNumber($value): ?float
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        return (float) $value;
-    }
-
-    private function nullableText(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $value = trim($value);
-
-        return $value === '' ? null : $value;
     }
 }

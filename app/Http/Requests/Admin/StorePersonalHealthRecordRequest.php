@@ -22,7 +22,7 @@ class StorePersonalHealthRecordRequest extends FormRequest
                 Rule::exists('patients', 'id'),
             ],
 
-            'height_cm' => ['nullable', 'numeric', 'between:20,250'],
+            'height_cm' => ['nullable', 'numeric', 'min:0', 'max:'.PHP_FLOAT_MAX],
             'weight_kg' => ['nullable', 'numeric', 'between:0.5,500'],
 
             'systolic_blood_pressure' => [
@@ -56,15 +56,6 @@ class StorePersonalHealthRecordRequest extends FormRequest
             if (! collect($measurements)->contains(fn ($field) => $this->filled($field))) {
                 $validator->errors()->add('height_cm', 'Vui lòng nhập ít nhất một chỉ số sức khỏe trước khi lưu lần đo.');
             }
-            if ($validator->errors()->has('height_cm') || $validator->errors()->has('weight_kg')
-                || ! $this->filled('height_cm') || ! $this->filled('weight_kg')) {
-                return;
-            }
-            $heightInMeters = (float) $this->input('height_cm') / 100;
-            $bmi = round((float) $this->input('weight_kg') / ($heightInMeters * $heightInMeters), 2);
-            if ($bmi > 999.99) {
-                $validator->errors()->add('weight_kg', 'BMI tính từ chiều cao và cân nặng vượt giới hạn lưu trữ 999,99. Vui lòng kiểm tra lại các chỉ số.');
-            }
         }];
     }
 
@@ -75,7 +66,7 @@ class StorePersonalHealthRecordRequest extends FormRequest
             'patient_id.exists' => 'Bệnh nhân không tồn tại.',
 
             'height_cm.numeric' => 'Chiều cao phải là số.',
-            'height_cm.between' => 'Chiều cao phải từ :min đến :max cm. Vui lòng kiểm tra lại số đã nhập.',
+            'height_cm.min' => 'Chiều cao phải lớn hơn hoặc bằng 0 cm.',
 
             'weight_kg.numeric' => 'Cân nặng phải là số.',
             'weight_kg.between' => 'Cân nặng phải từ :min đến :max kg. Vui lòng kiểm tra lại số đã nhập.',

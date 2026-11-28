@@ -9,6 +9,7 @@
 @section('content')
 
     @php
+        $mayCollect = app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.collect', session('employee_workspace_mode'));
 
         $hasCollectRoute = \Illuminate\Support\Facades\Route::has(
             'employee.payments.collect.create'
@@ -484,6 +485,8 @@
                                                                 Dịch vụ đã hủy
                                                             </span>
 
+                                                        @elseif ($activeQr = $payable->activeQrPayments->first())
+                                                            <a class="f08-detail-btn" href="{{ route('employee.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
                                                         @elseif ($dateReason)
 
                                                             <span class="f08-payment-disabled f08-payment-warning">{{ $dateReason }}</span>
@@ -510,6 +513,9 @@
 
                                                         @endif
 
+                                                        @if ($canPay && $payable->activeQrPayments->isEmpty() && $mayCollect && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled()))
+                                                            @include('employee.payments._cancel')
+                                                        @endif
                                                         @if ($hasDetailRoute)
 
                                                                                     <a class="f08-detail-btn" href="{{ route(

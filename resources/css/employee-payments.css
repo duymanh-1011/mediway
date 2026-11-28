@@ -138,3 +138,8 @@
     .f08-layout { grid-template-columns: minmax(0, 1fr); }
     :is(.f08, .f08-collect, .f08-detail) :is(a, button):is(.f08-btn, .f08-back, .f08-pay-btn, .f08-detail-btn, .collect-btn, .receipt-btn) { min-height: 44px; }
 }
+.payable-cancel { margin-block: .35rem; }
+.payable-cancel summary, .payable-cancel button { cursor: pointer; color: #a42323; }
+.payable-cancel form, .payable-cancel label { display: grid; gap: .4rem; }
+.payable-cancel form { margin-block: .5rem; }
+.payable-cancel input, .payable-cancel button { padding: .5rem; border: 1px solid #d2dae6; border-radius: .4rem; }

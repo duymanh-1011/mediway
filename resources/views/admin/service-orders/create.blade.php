@@ -246,7 +246,7 @@
                     aria-controls="service-order-list" data-lookup-input>
             </div>
 
-            <div id="service-order-list" class="service-list">
+            <div id="service-order-list" tabindex="0" role="region" aria-label="Danh sách dịch vụ" class="service-list">
 
                 @foreach ($services as $service)
 

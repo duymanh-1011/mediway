@@ -217,7 +217,7 @@
                                                 </div>
                                             </div>
 
-                                            @if ($appointment->medicalVisit?->payables->contains(fn ($fee) => $fee->payment_type === 'EXAMINATION_FEE' && $fee->paymentStatus?->name !== 'PAID'))
+                                            @if ($appointment->medicalVisit?->payables->contains(fn ($fee) => $fee->payment_type === 'EXAMINATION_FEE' && in_array($fee->paymentStatus?->name, ['UNPAID', 'PENDING'], true)))
                                                 <p>Vui lòng thanh toán phí khám tại quầy trước khi được gọi vào khám.</p>
                                                 <a href="{{ route('patient.payments.index') }}" class="queue-detail-link">Xem khoản thanh toán</a>
                                             @endif

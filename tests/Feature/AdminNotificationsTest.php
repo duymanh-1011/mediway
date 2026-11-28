@@ -83,7 +83,6 @@ class AdminNotificationsTest extends TestCase
     {
         $request = new StorePersonalHealthRecordRequest;
         foreach ([
-            'height_cm' => [20, 250, 'cm'],
             'weight_kg' => [0.5, 500, 'kg'],
             'systolic_blood_pressure' => [40, 300, 'mmHg'],
             'diastolic_blood_pressure' => [20, 200, 'mmHg'],

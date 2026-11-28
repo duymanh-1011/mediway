@@ -162,7 +162,7 @@
 
                 <div>
                     @if ($transaction->qrPayment)
-                        <span>Phiếu QR chung {{ $transaction->qrPayment->order_code }} · {{ number_format($transaction->qrPayment->amount, 0, ',', '.') }} ₫</span>
+                        <span><a href="{{ route('admin.payments.qr.show', $transaction->qrPayment) }}">Phiếu QR chung {{ $transaction->qrPayment->order_code }}</a> · {{ number_format($transaction->qrPayment->amount, 0, ',', '.') }} ₫</span>
                     @endif
                     <span>Mã giao dịch nhà cung cấp</span>
 

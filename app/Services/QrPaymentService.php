@@ -37,6 +37,9 @@ class QrPaymentService
 
     public static function selectionUrl(Payable $payable): string
     {
+        if ($payable->payment_type === 'MEDICINE_FEE') {
+            return route('employee.payments.collect.create', $payable);
+        }
         return route('employee.payments.qr.create', [
             'visit' => $payable->medical_visit_id,
             'exam_fee' => $payable->payment_type === 'EXAMINATION_FEE' ? $payable->id : null,
@@ -68,8 +71,9 @@ class QrPaymentService
 
             $payables = $this->lockPayables($visit, $ids);
             $examFee = $payables->firstWhere('payment_type', 'EXAMINATION_FEE');
-            if ($examFee && $payables->count() !== 1) {
-                $this->invalid('Phí khám cần một mã QR riêng.');
+            $medicine = $payables->firstWhere('payment_type', 'MEDICINE_FEE');
+            if (($examFee || $medicine) && $payables->count() !== 1) {
+                $this->invalid($examFee ? 'Phí khám cần một mã QR riêng.' : 'Tiền thuốc cần một mã QR riêng.');
             }
             $lines = [];
             foreach ($payables as $payable) {
@@ -77,7 +81,7 @@ class QrPaymentService
                 $amount = $this->amount($payable);
                 $lines[] = [
                     'payable_id' => $payable->id,
-                    'description' => $examFee ? 'Phí khám' : $payable->serviceOrderItem->medicalService->name,
+                    'description' => $examFee ? 'Phí khám' : ($medicine ? $payable->displayContent() : $payable->serviceOrderItem->medicalService->name),
                     'amount' => $amount,
                 ];
             }
@@ -86,9 +90,7 @@ class QrPaymentService
                 $this->invalid('Tổng tiền vượt giới hạn của một mã QR. Hãy chia nhỏ danh sách dịch vụ.');
             }
             $now = now('Asia/Ho_Chi_Minh');
-            $expires = $visit->appointment_id || $examFee
-                ? $now->copy()->addMinutes(10)->min($now->copy()->endOfDay())
-                : $now->copy()->addMinutes(10);
+            $expires = $now->copy()->addMinutes(10)->min($now->copy()->endOfDay());
             $creating = $provider === 'payos';
             $payment = QrPayment::create([
                 'medical_visit_id' => $visit->id, 'created_by_employee_id' => $employee->id, 'provider' => $provider,
@@ -141,7 +143,7 @@ class QrPaymentService
         return $payables;
     }
 
-    private function amount(Payable $payable): int
+    private function amount(Payable $payable, ?CarbonInterface $paidAt = null): int
     {
         if (! QrPayment::supports($payable)
             || ! in_array($payable->paymentStatus?->name, ['UNPAID', 'PENDING'], true)
@@ -157,8 +159,16 @@ class QrPaymentService
                 || $payable->amount !== $item->price_at_order) {
                 $this->invalid('Khoản '.$payable->payable_code.' không còn đủ điều kiện thanh toán QR.');
             }
+        } elseif ($payable->payment_type === 'MEDICINE_FEE') {
+            $prescription = $payable->prescription;
+            if (! $prescription || (int) $prescription->medical_visit_id !== (int) $payable->medical_visit_id
+                || $prescription->status !== 'ACTIVE' || $prescription->pricedTotal() !== $payable->amount
+                || $prescription->items->contains(fn ($line) => ! $line->medicine || $line->quantity <= 0 || $line->unit_price === null
+                    || $line->unit_price < 0 || (int) round($line->line_total * 100) !== (int) round($line->quantity * $line->unit_price * 100))) {
+                $this->invalid('Tiền thuốc hoặc chi tiết đơn thuốc không khớp khoản thu.');
+            }
         } elseif ($payable->medicalVisit->status?->name === 'CANCELLED'
-            || ($payable->medicalVisit->reception_source === 'WALK_IN' && ! $payable->medicalVisit->checked_in_at?->isToday())) {
+            || ($payable->medicalVisit->reception_source === 'WALK_IN' && ! $payable->medicalVisit->checked_in_at?->isSameDay(($paidAt ?? now())->copy()->setTimezone(config('app.timezone'))))) {
             $this->invalid('Lượt khám đã hủy hoặc ngày tiếp nhận đã qua.');
         }
 
@@ -309,7 +319,7 @@ class QrPaymentService
                 $payables = $this->lockPayables($visit, $items->keys()->all());
                 foreach ($payables as $payable) {
                     $this->dateGuard->assertCanPay($payable, $paidAt);
-                    if ($this->amount($payable) !== $items[$payable->id]->amount) {
+                    if ($this->amount($payable, $paidAt) !== $items[$payable->id]->amount) {
                         $this->invalid('Số tiền khoản thu đã thay đổi.');
                     }
                 }
@@ -328,7 +338,9 @@ class QrPaymentService
                             'confirmed_at' => now(), 'collected_by_employee_id' => $locked->created_by_employee_id,
                         ]);
                         $payable->update(['payment_status_id' => $paidStatus->id, 'paid_at' => $paymentTime]);
-                        app(ExaminationFeeService::class)->enqueueAfterPayment($payable);
+                        if ($paymentTime->isToday()) {
+                            app(ExaminationFeeService::class)->enqueueAfterPayment($payable);
+                        }
                     }
                     $locked->update(['status' => 'PAID', 'paid_at' => $paymentTime, 'provider_reference' => $reference, 'qr_payload' => null]);
                     $this->audit($locked, 'QR_PAYMENT_CONFIRMED', ['amount' => $amount, 'reference' => $reference]);
@@ -362,8 +374,9 @@ class QrPaymentService
 
     private function audit(QrPayment $payment, string $action, array $values): void
     {
+        $actor = \Illuminate\Support\Facades\Context::get('care_system_job') ? null : auth()->user();
         AuditLog::create([
-            'user_id' => auth()->id(), 'role_name_snapshot' => auth()->user()?->role?->name,
+            'user_id' => $actor?->id, 'role_name_snapshot' => $actor?->role?->name,
             'action' => $action, 'entity_type' => 'qr_payments', 'entity_id' => $payment->id,
             'entity_business_code' => (string) $payment->order_code, 'new_values' => $values, 'performed_at' => now(),
             'description' => $action === 'QR_PAYMENT_CONFIRMED' ? 'Ghi nhận một lần thanh toán qua QR.' : 'Phiếu thanh toán QR cần đối soát.',

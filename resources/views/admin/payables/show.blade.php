@@ -19,7 +19,7 @@
             default => $payable->payment_type,
         };
 
-        $canCancel = !in_array($statusName, ['PAID', 'CANCELLED'], true)
+        $canCancel = !$activeQr && !in_array($statusName, ['PAID', 'CANCELLED'], true)
             && !$payable->paid_at && !$payable->transactions->contains('transaction_result', 'SUCCESS')
             && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled());
     @endphp
@@ -85,7 +85,9 @@
 
             <a href="{{ route('admin.payables.index') }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
 
-            @if (in_array($payable->paymentStatus?->name, ['UNPAID', 'PENDING'], true))
+            @if ($activeQr)
+                <a href="{{ route('admin.payments.qr.show', $activeQr) }}" class="admin-btn admin-btn-primary">Mở phiếu QR</a>
+            @elseif (in_array($payable->paymentStatus?->name, ['UNPAID', 'PENDING'], true) && !app(\App\Services\AppointmentPaymentDateGuard::class)->unavailableReason($payable))
                 <a href="{{ route('admin.payables.payment-transactions.create', $payable) }}" class="admin-btn admin-btn-primary">Ghi nhận thanh toán</a>
             @endif
 

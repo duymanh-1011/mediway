@@ -14,6 +14,8 @@ use App\Models\Prescription;
 use App\Models\AuditLog;
 use App\Models\Patient;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PortalController extends Controller
 {
@@ -61,38 +63,83 @@ class PortalController extends Controller
         $category = is_string($category) && array_key_exists($category, $categories) ? $category : 'tat-ca';
         if ($request->expectsJson()) $category = 'tat-ca';
         $patient = $request->user()->patient;
-        $items = $this->notificationItems($patient, $category);
-        $readKeys = AuditLog::where('user_id', $request->user()->id)->where('action', 'PATIENT_NOTIFICATION_READ')
-            ->where('entity_type', 'patient_notification')->where('entity_id', $patient->id)
-            ->whereIn('entity_business_code', $items->pluck('key'))->pluck('entity_business_code')->all();
-        $items = $items->reject(fn ($item) => in_array($item['key'], $readKeys, true))->take(50)->values();
-        $callItem = $items->first(fn ($item) => isset($item['call']));
-        $activeCall = $callItem ? [...$callItem['call'], 'key' => $callItem['key']] : null;
+        $events = $this->notificationItems($patient, $category);
+        $inbox = DB::table('patient_notification_inbox')->where('patient_id', $patient->id);
+        $known = (clone $inbox)->whereIn('event_key', $events->pluck('key'))->pluck('event_key')->flip();
+        $new = $events->reject(fn ($event) => $known->has($event['key']));
+        if ($new->isNotEmpty()) {
+            $previouslyRead = AuditLog::where('user_id', $request->user()->id)->where('action', 'PATIENT_NOTIFICATION_READ')
+                ->where('entity_type', 'patient_notification')->where('entity_id', $patient->id)
+                ->whereIn('entity_business_code', $new->pluck('key'))->pluck('performed_at', 'entity_business_code');
+            $inbox->insertOrIgnore($new->map(fn ($event) => [
+                'patient_id' => $patient->id, 'event_key' => $event['key'], 'title' => $event['title'],
+                'category' => $event['category'], 'description' => $event['description'],
+                'target_path' => Str::after($event['url'], url('/')),
+                'occurred_at' => $event['time'] ?? now(), 'read_at' => $previouslyRead->get($event['key']),
+            ])->values()->all());
+        }
+
+        $inbox->whereNull('deleted_at')->orderByDesc('occurred_at')->orderByDesc('id');
         if ($request->expectsJson()) {
+            $inbox->whereNull('read_at');
+            $unread = (clone $inbox)->limit(50)->get(['event_key as key', 'title', 'category']);
+            $calls = $events->filter(fn ($event) => isset($event['call']));
+            $callKeys = (clone $inbox)->whereIn('event_key', $calls->pluck('key'))->pluck('event_key')->flip();
+            $call = $calls->first(fn ($event) => $callKeys->has($event['key']));
             return response()->json([
-                'count' => $items->count(), 'active_call' => $activeCall,
-                'unread' => $items->map(fn ($item) => ['key' => $item['key'], 'title' => $item['title'], 'category' => $item['category']]),
+                'count' => $inbox->count(), 'unread' => $unread,
+                'active_call' => $call ? [...$call['call'], 'key' => $call['key']] : null,
             ])->header('Cache-Control', 'private, no-store');
         }
-        return view('portal.notifications', compact('categories', 'category', 'items'));
+        $items = $inbox->when($category !== 'tat-ca', fn ($q) => $q->where('category', $categories[$category]))
+            ->paginate(50)->withQueryString();
+
+        return response()->view('portal.notifications', compact('categories', 'category', 'items'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function inboxItem(Request $request)
+    {
+        $key = $request->validate(['notification_key' => ['required', 'string', 'regex:/^[a-f0-9]{60}$/']])['notification_key'];
+        return DB::table('patient_notification_inbox')
+            ->where('patient_id', $request->user()->patient->id)->where('event_key', $key)->whereNull('deleted_at');
     }
 
     public function openNotification(Request $request)
     {
-        $data = $request->validate(['notification_key' => ['required', 'string', 'regex:/^[a-f0-9]{60}$/']]);
-        $patient = $request->user()->patient;
-        $item = $this->notificationItems($patient, 'tat-ca')->firstWhere('key', $data['notification_key']);
-        abort_unless($item, 404);
-        AuditLog::firstOrCreate([
-            'user_id' => $request->user()->id, 'action' => 'PATIENT_NOTIFICATION_READ',
-            'entity_type' => 'patient_notification', 'entity_id' => $patient->id,
-            'entity_business_code' => $item['key'],
-        ], [
-            'role_name_snapshot' => 'Patient', 'description' => 'Bệnh nhân đã đọc thông báo.',
-            'performed_at' => now(), 'ip_address' => $request->ip(),
-            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-        ]);
-        return redirect()->to($item['url']);
+        $item = $this->inboxItem($request);
+        $target = DB::transaction(function () use ($item, $request) {
+            $notification = (clone $item)->lockForUpdate()->first();
+            abort_unless($notification, 404);
+            if ($notification->read_at === null) {
+                $item->update(['read_at' => now()]);
+                AuditLog::create([
+                    'user_id' => $request->user()->id, 'role_name_snapshot' => 'Patient',
+                    'action' => 'PATIENT_NOTIFICATION_READ', 'entity_type' => 'patient_notification',
+                    'entity_id' => $notification->patient_id, 'entity_business_code' => $notification->event_key,
+                    'description' => 'Bệnh nhân đã đọc thông báo.', 'performed_at' => now(),
+                    'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+                ]);
+            }
+            return $notification->target_path;
+        }, 3);
+        if (preg_match('/#khoan-thu-(\d+)$/', $target, $match)) {
+            $fee = Payable::whereHas('medicalVisit', fn ($q) => $q->where('patient_id', $request->user()->patient->id))
+                ->with('paymentStatus')->find($match[1]);
+            if ($fee && in_array($fee->paymentStatus?->name, ['PAID', 'CANCELLED'], true)) {
+                return to_route('patient.results.visit', ['visit' => $fee->medical_visit_id,
+                    'tab' => $fee->paymentStatus->name === 'PAID' ? 'vien-phi' : 'tong-quan']);
+            }
+        }
+
+        return redirect()->to($target);
+    }
+
+    public function deleteNotification(Request $request)
+    {
+        abort_unless($this->inboxItem($request)->update(['deleted_at' => now()]), 404);
+
+        return back()->with('success', 'Đã xóa thông báo.');
     }
 
     private function notificationItems(Patient $patient, string $category): Collection

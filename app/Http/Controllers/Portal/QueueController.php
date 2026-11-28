@@ -139,7 +139,7 @@ class QueueController extends Controller
             $queues
                 ->filter(
                     fn(ExaminationRoomQueue $queue) =>
-                    $queue->completed_at === null
+                    $queue->completed_at === null && $queue->status?->name !== 'INACTIVE'
                 )
                 ->count(),
         ];

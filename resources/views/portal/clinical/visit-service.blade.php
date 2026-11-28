@@ -3,6 +3,7 @@
         'COMPLETED' => 'Hoàn thành',
         'PROCESSING' => 'Đang thực hiện',
         'PENDING' => 'Chờ thực hiện',
+        'INACTIVE' => 'Ngừng hoạt động',
         'CANCELLED' => 'Đã hủy',
         default => 'Chưa cập nhật',
     };

@@ -96,7 +96,7 @@
 
                 @endif
 
-                @if ($visit?->status?->name !== 'COMPLETED')
+                @if (!in_array($visit?->status?->name, ['COMPLETED', 'INACTIVE'], true))
                 <a href="{{ route(
         'admin.service-results.edit',
         $result->id

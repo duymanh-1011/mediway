@@ -50,5 +50,12 @@ class PatientNotificationsTest extends TestCase
             ->assertRedirect(route('patient.payments.index').'#khoan-thu-'.$payable->id);
         $this->getJson(route('patient.notifications'))->assertOk()->assertJsonMissing(['key' => $alert['key']]);
         $this->actingAs($other)->post(route('patient.notifications.open'), ['notification_key' => $alert['key']])->assertNotFound();
+        $this->delete(route('patient.notifications.destroy'), ['notification_key' => $alert['key']])->assertNotFound();
+        $this->actingAs($patient)->get(route('patient.notifications'))->assertOk()->assertSee($alert['key'])->assertSeeText('Đã đọc');
+        $this->post(route('patient.notifications.open'), ['notification_key' => $alert['key']])->assertRedirect();
+        $this->assertSame(1, \App\Models\AuditLog::where('action', 'PATIENT_NOTIFICATION_READ')->where('entity_business_code', $alert['key'])->count());
+        $this->delete(route('patient.notifications.destroy'), ['notification_key' => $alert['key']])->assertRedirect();
+        $this->get(route('patient.notifications'))->assertOk()->assertDontSee($alert['key']);
+        $this->post(route('patient.notifications.open'), ['notification_key' => $alert['key']])->assertNotFound();
     }
 }

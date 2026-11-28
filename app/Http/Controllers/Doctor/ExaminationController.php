@@ -183,7 +183,7 @@ class ExaminationController extends Controller
         $visibleVisit = fn ($visit) => $visit
             ->where('examination_room_id', $room->id)
             ->where('doctor_id', $doctor->id)
-            ->whereDate('checked_in_at', $date)
+            ->onWorkDay($date)
             ->where(fn ($assigned) => $assigned
                 ->whereNull('appointment_id')
                 ->orWhereHas('appointment', fn ($appointment) => $appointment
@@ -479,11 +479,11 @@ class ExaminationController extends Controller
             ->join('medical_visits as waiting_visits', 'waiting_visits.id', '=', 'examination_room_queues.medical_visit_id')
             ->selectRaw('count(distinct waiting_visits.patient_id)')
             ->whereColumn('waiting_visits.examination_room_id', 'examination_rooms.id')
-            ->whereDate('waiting_visits.checked_in_at', $date)
+            ->whereHas('medicalVisit', fn ($visit) => $visit->onWorkDay($date))
             ->whereIn('examination_room_queues.queue_type', self::QUEUE_TYPES)
             ->whereDoesntHave('medicalVisit.payables', fn ($payables) => $payables
                 ->where('payment_type', 'EXAMINATION_FEE')
-                ->whereDoesntHave('paymentStatus', fn ($status) => $status->where('name', 'PAID')))
+                ->whereDoesntHave('paymentStatus', fn ($status) => $status->whereIn('name', ['PAID', 'CANCELLED'])))
             ->whereHas('status', fn ($status) => $status->whereIn('name', ['WAITING', 'CALLED'])->where('is_active', true))
             ->whereRaw('('.$stage->toSql().') in (?, ?, ?)', [...$stage->getBindings(), 'WAITING', 'CALLED', 'RETURNING']);
     }

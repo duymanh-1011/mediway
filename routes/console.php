@@ -49,3 +49,4 @@ Schedule::command('appointments:expire-unattended')
     );
 
 // MEDIWAY_AUTO_NO_SHOW_SCHEDULE_END
+Schedule::command('care:expire-overnight')->everyFiveMinutes()->withoutOverlapping(30);

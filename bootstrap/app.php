@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [\App\Http\Middleware\CatchUpDailyCare::class]);
         $middleware->redirectGuestsTo(fn () => route('patient.login'));
         $middleware->redirectUsersTo(function (Request $request) {
             $user = $request->user();

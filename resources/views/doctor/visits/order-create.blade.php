@@ -28,7 +28,7 @@
                     @if($services->isNotEmpty())
                         <div class="doctor-order-summary" data-selection-summary hidden role="status">Đã chọn: <strong id="selected-count">0</strong> dịch vụ</div>
                         <div data-service-search-field hidden><label for="doctor-service-search">Tìm dịch vụ<input id="doctor-service-search" type="search" autocomplete="off" placeholder="Nhập tên, mã hoặc nhóm dịch vụ" aria-controls="doctor-service-list"></label></div>
-                        <div id="doctor-service-list" class="doctor-order-list">
+                        <div id="doctor-service-list" tabindex="0" role="region" aria-label="Danh sách dịch vụ" class="doctor-order-list">
                     @endif
                     @forelse($services as $service)
                         <label class="doctor-order-option service-item"><input class="service-checkbox" type="checkbox" name="medical_service_ids[]" value="{{ $service->id }}" @checked(in_array((string) $service->id, array_map('strval', array_filter((array) old('medical_service_ids', []), 'is_scalar')), true))>

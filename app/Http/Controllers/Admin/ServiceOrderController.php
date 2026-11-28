@@ -514,7 +514,7 @@ class ServiceOrderController extends Controller
         $payablesByItem = collect();
 
         if ($itemIds->isNotEmpty()) {
-            $payablesByItem = DB::table('payables')
+            $payablesByItem = \App\Models\Payable::query()
                 ->leftJoin(
                     'payment_statuses',
                     'payment_statuses.id',

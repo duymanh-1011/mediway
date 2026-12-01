@@ -12,25 +12,15 @@ class Appointment extends Model
     public const BOOKING_ADVANCE_DAYS = 4;
     public const RECEPTION_ADVANCE_MINUTES = 60;
 
-    public static function lateTimeColumn(): string
-    {
-        return config('appointments_auto_cancel.enabled') ? 'start_time' : 'end_time';
-    }
-
-    public static function lateTimeOperator(): string
-    {
-        return config('appointments_auto_cancel.enabled') ? '<' : '<=';
-    }
-
     public function noShowDeadline(): ?CarbonImmutable
     {
-        $start = $this->appointmentTimeSlot?->start_time;
-        if (! $this->appointment_date || ! $start) {
+        $schedule = $this->appointmentTimeSlot?->doctorSchedule;
+        if (! $this->appointment_date || ! $schedule?->end_time
+            || ! $schedule->work_date?->isSameDay($this->appointment_date)) {
             return null;
         }
 
-        return CarbonImmutable::parse($this->appointment_date->toDateString().' '.$start, config('app.timezone'))
-            ->addMinutes((int) config('appointments_auto_cancel.grace_minutes'));
+        return CarbonImmutable::parse($schedule->work_date->toDateString().' '.$schedule->end_time, config('app.timezone'));
     }
 
     protected $fillable = [
@@ -79,14 +69,9 @@ class Appointment extends Model
         if ($this->appointment_date->isBefore(today())) {
             return 'APPOINTMENT_PAST_DAY';
         }
-        if ($this->appointment_date->isToday() && ($time = $this->appointmentTimeSlot?->{self::lateTimeColumn()})) {
-            $currentTime = (config('appointments_auto_cancel.enabled')
-                ? now()->subMinutes((int) config('appointments_auto_cancel.grace_minutes'))
-                : now())->format('H:i:s');
-            $time = CarbonImmutable::parse($time)->format('H:i:s');
-            if ($time < $currentTime || (self::lateTimeOperator() === '<=' && $time === $currentTime)) {
-                return 'APPOINTMENT_LATE';
-            }
+        if ($this->appointment_date->isToday() && ($time = $this->appointmentTimeSlot?->end_time)
+            && CarbonImmutable::parse($time)->format('H:i:s') <= now()->format('H:i:s')) {
+            return 'APPOINTMENT_LATE';
         }
 
         return $status;
@@ -104,14 +89,13 @@ class Appointment extends Model
     {
         $slot = $this->appointmentTimeSlot;
         $schedule = $slot?->doctorSchedule;
-        if (! $this->appointment_date || ! $slot?->start_time || ! $schedule?->work_date || ! $schedule->start_time || ! $schedule->end_time
-            || ! $this->appointment_date->isSameDay($schedule->work_date)) {
+        $shiftEnd = $this->noShowDeadline();
+        if (! $slot?->start_time || ! $schedule?->start_time || ! $shiftEnd) {
             return null;
         }
 
         $date = $schedule->work_date->format('Y-m-d');
         $shiftStart = CarbonImmutable::parse($date.' '.$schedule->start_time, config('app.timezone'));
-        $shiftEnd = CarbonImmutable::parse($date.' '.$schedule->end_time, config('app.timezone'));
         $earlyStart = CarbonImmutable::parse($date.' '.$slot->start_time, config('app.timezone'))->subMinutes(self::RECEPTION_ADVANCE_MINUTES);
 
         return ['start' => $shiftStart->greaterThan($earlyStart) ? $shiftStart : $earlyStart, 'end' => $shiftEnd];
@@ -131,9 +115,6 @@ class Appointment extends Model
         }
         if (now()->greaterThanOrEqualTo($window['end'])) {
             return 'Ca làm việc của bác sĩ đã kết thúc lúc '.$window['end']->format('H:i').', không thể tiếp nhận lịch hẹn này.';
-        }
-        if (config('appointments_auto_cancel.enabled') && ($deadline = $this->noShowDeadline()) && now()->greaterThan($deadline)) {
-            return 'Đã quá hạn tiếp nhận lúc '.$deadline->format('H:i').'.';
         }
         return null;
     }

@@ -78,12 +78,13 @@ if ($receiptType === 'prescription' && in_array('--long', $argv, true)) {
         $diagnosis->diagnosis_description = str_repeat('Chẩn đoán thử nghiệm dài, ', 4);
     }
 }
-$html = view('employee.payments.receipt', [
+$data = [
     'transaction' => $transaction, 'payable' => $payable,
     'visit' => $payable->medicalVisit, 'patient' => $payable->medicalVisit->patient,
     'collector' => $transaction->collector, 'employee' => $transaction->collector,
     'receiptType' => $receiptType, ...$receiptData,
-])->render();
+];
+$html = view('employee.payments.receipt', ['issuedReceipt' => \App\Support\Payments\IssuedReceipt::document($data), 'payable' => $payable])->render();
 $path = storage_path('app/f08-receipt-a4-'.Illuminate\Support\Str::ulid().'.html');
 file_put_contents($path, $html);
 echo $path;

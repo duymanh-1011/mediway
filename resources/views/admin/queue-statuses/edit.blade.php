@@ -6,7 +6,7 @@
 @section('breadcrumb')
     <a href="{{ route('admin.dashboard') }}">Bảng điều khiển</a>
     <span aria-hidden="true">/</span>
-    <span>Cấu hình trạng thái</span>
+    <a href="{{ route('admin.status-settings.index', ['group' => 'queue']) }}">Cấu hình trạng thái</a>
     <span aria-hidden="true">/</span>
     <span>Trạng thái hàng đợi</span>
     <span aria-hidden="true">/</span>

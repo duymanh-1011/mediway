@@ -23,8 +23,8 @@
 
             <span aria-hidden="true">/</span>
 
-            <a href="{{ route('admin.service-results.index') }}">
-                Kết quả dịch vụ
+            <a href="{{ $order ? route('admin.service-orders.show', $order) : route('admin.service-orders.index') }}">
+                Chỉ định dịch vụ
             </a>
 
             <span aria-hidden="true">/</span>

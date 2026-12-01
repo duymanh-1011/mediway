@@ -9,6 +9,7 @@ use App\Models\MedicalVisit;
 use App\Models\Medicine;
 use App\Services\DoctorPrescriptionLock;
 use App\Support\Doctor\DoctorAccess;
+use App\Support\Doctor\PrescriptionMedicineGroups;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,15 @@ class PrescriptionController extends Controller
         if (! $record->canRecordClinicalData() || $record->prescription) {
             return redirect()->route('doctor.visits.show', $record)->withErrors(['prescription' => 'Chỉ có thể tạo một đơn thuốc khi lượt khám đang được phép ghi hồ sơ.']);
         }
-        $medicines = Medicine::where('status', 'ACTIVE')->orderBy('name')->get(['id', 'medicine_code', 'name', 'strength', 'unit', 'price_per_unit', 'price_per_blister', 'price_per_box']);
-        return view('doctor.visits.prescription-create', compact('doctor', 'record', 'medicines'));
+        $medicines = Medicine::where('status', 'ACTIVE')->orderBy('name')->get(['id', 'medicine_code', 'name', 'active_ingredient', 'strength', 'unit', 'price_per_unit', 'price_per_blister', 'price_per_box']);
+        $saleUnits = $medicines->flatMap(fn (Medicine $medicine) => array_keys($medicine->salePrices()))->unique()->values();
+        $medicineLookup = $medicines->mapWithKeys(fn (Medicine $medicine) => [$medicine->id => [
+            'ingredient' => $medicine->active_ingredient,
+            'groups' => PrescriptionMedicineGroups::forMedicine($medicine),
+        ]]);
+        $groupLabels = PrescriptionMedicineGroups::labels();
+
+        return view('doctor.visits.prescription-create', compact('doctor', 'record', 'medicines', 'saleUnits', 'medicineLookup', 'groupLabels'));
     }
 
     public function store(StorePrescriptionRequest $request, int $visit, AdminPrescriptionController $admin): RedirectResponse

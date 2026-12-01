@@ -45,7 +45,12 @@ class ServiceCatalogTest extends TestCase
         $this->assertFalse(Schema::hasColumn('medical_services', 'service_group_id'));
         foreach ([$first, $second] as $group) {
             $this->get(route('admin.medical-services.index', ['group_id' => $group->id]))->assertOk()->assertSee($service->name);
-            $this->get(route('admin.service-groups.show', $group))->assertOk()->assertSee($service->name)->assertSee('Gán dịch vụ');
+            $detail = route('admin.medical-services.show', [$service, 'group_id' => $group->id]);
+            $edit = route('admin.medical-services.edit', [$service, 'group_id' => $group->id]);
+            $this->get(route('admin.service-groups.show', $group))->assertOk()->assertSee($service->name)->assertSee('Gán dịch vụ')
+                ->assertSee('href="'.$detail.'"', false)->assertSee('href="'.$edit.'"', false);
+            $this->get($detail)->assertOk()->assertSee('href="'.route('admin.service-groups.show', $group).'"', false);
+            $this->get($edit)->assertOk()->assertSee('href="'.$detail.'"', false);
         }
         $this->get(route('admin.medical-services.create', ['group_id' => $first->id]))->assertOk()->assertViewHas('selectedGroupIds', [$first->id]);
     }

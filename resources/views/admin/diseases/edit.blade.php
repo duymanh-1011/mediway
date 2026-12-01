@@ -19,7 +19,6 @@
 @endsection
 
 @section('content')
-    @include('admin.layouts.partials.disease-catalog-tabs')
 
     <div class="page-header">
 

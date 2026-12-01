@@ -48,7 +48,7 @@ class StorePaymentTransactionRequest extends FormRequest
             ],
 
             'confirm_payment' => [
-                'exclude_unless:payment_method,CASH', 'accepted',
+                'accepted',
             ],
         ];
     }

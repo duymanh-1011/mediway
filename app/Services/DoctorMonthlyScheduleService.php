@@ -74,6 +74,7 @@ class DoctorMonthlyScheduleService
         ?int $specialtyId = null,
         ?int $roomId = null,
         bool $preview = false,
+        array $movingRooms = [],
     ): DoctorSchedule {
         $actor = $this->authorize($actor);
         Validator::make(
@@ -81,7 +82,7 @@ class DoctorMonthlyScheduleService
             ['date' => 'required|date_format:Y-m-d', 'shift' => ['required', Rule::in(array_keys(config('doctor_schedules.shifts')))], 'state' => 'required|in:WORKING,OFF'],
         )->validate();
         $endOfDay = CarbonImmutable::createFromFormat('!Y-m-d', $date, config('app.timezone'))->addDay()->toDateString();
-        $apply = function () use ($actor, $doctorId, $date, $endOfDay, $shiftCode, $state, $expectedRevision, $specialtyId, $roomId, $preview) {
+        $apply = function () use ($actor, $doctorId, $date, $endOfDay, $shiftCode, $state, $expectedRevision, $specialtyId, $roomId, $preview, $movingRooms) {
             $hours = $this->shiftHours->current(lock: ! $preview)[$shiftCode];
             $cell = DoctorSchedule::where('doctor_id', $doctorId)->where('shift_code', $shiftCode)
                 ->where('work_date', '>=', $date)->where('work_date', '<', $endOfDay);
@@ -108,13 +109,13 @@ class DoctorMonthlyScheduleService
             ]);
             if (! $schedule->isDirty()) {
                 if ($working) {
-                    $this->checkConflicts($schedule, ! $preview);
+                    $this->checkConflicts($schedule, ! $preview, $movingRooms);
                     $this->slots->generate($schedule, $preview);
                 }
                 return $schedule;
             }
 
-            $this->checkConflicts($schedule, ! $preview);
+            $this->checkConflicts($schedule, ! $preview, $movingRooms);
             if ($schedule->exists) {
                 $this->protectExistingActivity($schedule, ! $preview);
             }
@@ -181,7 +182,7 @@ class DoctorMonthlyScheduleService
         return ['specialty_id' => $specialtyId, 'examination_room_id' => $roomId];
     }
 
-    private function checkConflicts(DoctorSchedule $schedule, bool $lock): void
+    private function checkConflicts(DoctorSchedule $schedule, bool $lock, array $movingRooms): void
     {
         $overlapping = DoctorSchedule::query()->overlappingOn(
             $schedule->work_date->toDateString(), $schedule->start_time, $schedule->end_time,
@@ -194,7 +195,9 @@ class DoctorMonthlyScheduleService
         if ($doctorConflict) {
             throw ValidationException::withMessages(['shift' => 'Bác sĩ đã có lịch làm việc trùng giờ. Hãy xử lý lịch hiện có trước.']);
         }
+        // A batch can reuse the room of a later assignment that is moving out in the same transaction.
         if ($schedule->status === 'ACTIVE' && $overlapping->where('examination_room_id', $schedule->examination_room_id)
+            ->when($movingRooms, fn ($query) => $query->whereKeyNot(array_values($movingRooms)))
             ->first(['id'])) {
             throw ValidationException::withMessages(['examination_room_id' => 'Phòng khám đã có lịch làm việc trùng giờ.']);
         }

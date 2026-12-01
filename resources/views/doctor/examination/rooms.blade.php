@@ -90,8 +90,7 @@
                                     ->unique('doctor_id')
                                     ->pluck('doctor')
                                     ->filter();
-                                $canAccessQueue = collect($schedules->get($room->id, []))
-                                    ->contains(fn ($schedule) => (int) $schedule->doctor_id === (int) $doctor->id);
+                                $canAccessQueue = $assignedRoomIds->has($room->id);
                                 $waitingCount = data_get($room, 'waiting_count');
                                 $statusClass = match (strtoupper((string) $room->status)) {
                                     'ACTIVE' => 'active',
@@ -136,7 +135,7 @@
                                         @empty
 
                                             <span class="doctor-rooms__unassigned">
-                                                Chưa có lịch phân công
+                                                Chưa có bác sĩ trực lúc này
                                             </span>
 
                                         @endforelse

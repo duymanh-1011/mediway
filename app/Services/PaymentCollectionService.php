@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\CashPaymentBatch;
+use App\Support\Payments\IssuedReceipt;
+use App\Support\Payments\ReceiptViewData;
 use App\Models\MedicalVisit;
 use App\Models\Payable;
 use App\Models\PaymentStatus;
@@ -34,7 +36,12 @@ class PaymentCollectionService
                 'receipt_code' => 'GD'.Str::ulid(),
             ]) : null;
 
-            return $payables->map(fn (Payable $payable) => $this->collect($request, $payable, $data, $batch))->first();
+            $first = $payables->map(fn (Payable $payable) => $this->collect($request, $payable, $data, $batch))->first();
+            if ($batch) {
+                IssuedReceipt::store('cash_batch', $batch->id, app(ReceiptViewData::class)->buildForCashBatch($first));
+            }
+
+            return $first;
         }, 3);
     }
 
@@ -228,6 +235,10 @@ class PaymentCollectionService
                         $transaction,
                         $lockedPayable
                     );
+
+                    if (!$batch && QrPayment::supports($lockedPayable)) {
+                        IssuedReceipt::store('transaction', $transaction->id, app(ReceiptViewData::class)->build($transaction));
+                    }
 
                     return $transaction;
                 }

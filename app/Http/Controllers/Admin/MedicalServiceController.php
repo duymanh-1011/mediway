@@ -49,9 +49,10 @@ class MedicalServiceController extends Controller
     {
         $request->validate(['group_id' => ['nullable', 'integer', 'exists:service_groups,id']]);
         $serviceGroups = ServiceGroup::where('status', 'ACTIVE')->orderBy('display_order')->orderBy('name')->get();
-        $selectedGroupIds = $serviceGroups->where('id', $request->integer('group_id'))->values()->modelKeys();
+        $originGroup = $serviceGroups->firstWhere('id', $request->integer('group_id'));
+        $selectedGroupIds = $originGroup ? [$originGroup->id] : [];
 
-        return view('admin.medical-services.create', compact('serviceGroups', 'selectedGroupIds'));
+        return view('admin.medical-services.create', compact('serviceGroups', 'selectedGroupIds', 'originGroup'));
     }
 
     public function store(StoreMedicalServiceRequest $request): RedirectResponse
@@ -67,10 +68,11 @@ class MedicalServiceController extends Controller
             return $service;
         });
 
-        return to_route('admin.medical-services.show', $medicalService)->with('success', 'Thêm dịch vụ y tế thành công.');
+        return to_route('admin.medical-services.show', [$medicalService, ...$this->groupContext($request, $groupIds)])
+            ->with('success', 'Thêm dịch vụ y tế thành công.');
     }
 
-    public function show(MedicalService $medicalService): View
+    public function show(Request $request, MedicalService $medicalService): View
     {
         $medicalService->load(['serviceGroups', 'resultTemplates']);
         $serviceOrderItemCount = $medicalService->serviceOrderItems()->count();
@@ -84,16 +86,22 @@ class MedicalServiceController extends Controller
             ->select('service_order_items.id', 'service_order_items.price_at_order', 'service_order_items.started_at', 'service_order_items.completed_at', 'service_orders.service_order_code', 'service_orders.ordered_at', 'medical_visits.visit_code', 'patients.patient_code', 'patients.full_name as patient_name', 'service_statuses.name as service_status')
             ->orderByDesc('service_orders.ordered_at')->limit(10)->get();
 
-        return view('admin.medical-services.show', compact('medicalService', 'serviceOrderItemCount', 'orderedValue', 'recentOrderItems'));
+        $groupContext = $this->groupContext($request, $medicalService->serviceGroups->modelKeys());
+        $backGroup = $medicalService->serviceGroups->firstWhere('id', $groupContext['group_id'] ?? null)
+            ?? $medicalService->serviceGroups->first();
+
+        return view('admin.medical-services.show', compact('medicalService', 'serviceOrderItemCount', 'orderedValue', 'recentOrderItems', 'backGroup', 'groupContext'));
     }
 
-    public function edit(MedicalService $medicalService): View
+    public function edit(Request $request, MedicalService $medicalService): View
     {
         $medicalService->load(['serviceGroups', 'resultTemplates']);
         $serviceGroups = ServiceGroup::where('status', 'ACTIVE')
             ->orWhereHas('medicalServices', fn ($q) => $q->whereKey($medicalService->id))
             ->orderBy('display_order')->orderBy('name')->get();
-        return view('admin.medical-services.edit', compact('medicalService', 'serviceGroups'));
+        $groupContext = $this->groupContext($request, $medicalService->serviceGroups->modelKeys());
+
+        return view('admin.medical-services.edit', compact('medicalService', 'serviceGroups', 'groupContext'));
     }
 
     public function update(UpdateMedicalServiceRequest $request, MedicalService $medicalService): RedirectResponse
@@ -108,7 +116,15 @@ class MedicalServiceController extends Controller
             $service->serviceGroups()->sync($groupIds);
         });
 
-        return to_route('admin.medical-services.show', $medicalService)->with('success', 'Cập nhật dịch vụ y tế thành công.');
+        return to_route('admin.medical-services.show', [$medicalService, ...$this->groupContext($request, $groupIds)])
+            ->with('success', 'Cập nhật dịch vụ y tế thành công.');
+    }
+
+    private function groupContext(Request $request, array $groupIds): array
+    {
+        $groupId = $request->integer('group_id');
+
+        return $groupId && in_array($groupId, array_map('intval', $groupIds), true) ? ['group_id' => $groupId] : [];
     }
 
     private function ensureNameAvailable(string $name, ?MedicalService $current = null): void
@@ -120,11 +136,12 @@ class MedicalServiceController extends Controller
         }
     }
 
-    public function destroy(MedicalService $medicalService): RedirectResponse
+    public function destroy(Request $request, MedicalService $medicalService): RedirectResponse
     {
         $medicalService->update(['status' => 'INACTIVE']);
 
-        return to_route('admin.medical-services.index')->with('success', 'Đã ngừng hoạt động dịch vụ y tế.');
+        return to_route('admin.medical-services.show', [$medicalService, ...$this->groupContext($request, $medicalService->serviceGroups()->allRelatedIds()->all())])
+            ->with('success', 'Đã ngừng hoạt động dịch vụ y tế.');
     }
 
     public function activate(MedicalService $medicalService): RedirectResponse

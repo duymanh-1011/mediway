@@ -73,27 +73,60 @@
         .walk-in-picker-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 16px}
         .walk-in-picker-filters label{display:grid;gap:6px;color:#40536b;font-size:13px;font-weight:600}
         .walk-in-picker-filters select{width:100%;min-height:42px;padding:8px 11px;border:1px solid #cbd8e8;border-radius:8px;background:#fff;color:#17283e;font:inherit}
-        .walk-in-room-options{display:grid;gap:10px}
-        .walk-in-room-option{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;gap:12px;padding:15px 16px;border:1px solid #d8e3f0;border-radius:11px;background:#fff;cursor:pointer;transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
-        .walk-in-room-option:hover{border-color:#9bbcf0;background:#f8fbff;box-shadow:0 4px 14px rgb(35 82 150 / 7%)}
-        .walk-in-room-option.is-selected{border-color:#3476e5;background:#f1f6ff;box-shadow:0 0 0 2px rgb(52 118 229 / 12%)}
+        .walk-in-room-options{
+            display:grid;
+            container-type:inline-size;
+            gap:10px;
+            box-sizing:border-box;
+            max-block-size:clamp(180px, 46vh, 360px);
+            min-inline-size:0;
+            overflow-y:auto;
+            overscroll-behavior-y:contain;
+            scrollbar-gutter:stable;
+            padding:8px;
+            border:1px solid #d8e3f0;
+            border-radius:11px;
+            background:#f6f9fd;
+        }
+        .walk-in-room-options:not(:has(.walk-in-room-option:not([hidden]))){display:none}
+        .walk-in-room-options:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+        [data-walk-in-form] .walk-in-room-options > .walk-in-room-option[data-room-option]{
+            display:grid;
+            grid-template-columns:auto minmax(0,1fr) auto;
+            align-items:center;
+            gap:10px 14px;
+            padding:12px 16px;
+            border:1px solid #d8e3f0;
+            border-radius:11px;
+            background:#fff;
+            cursor:pointer;
+        }
+        [data-walk-in-form] .walk-in-room-options > .walk-in-room-option[data-room-option]:hover{border-color:#9bbcf0;background:#f8fbff}
+        [data-walk-in-form] .walk-in-room-options > .walk-in-room-option[data-room-option].is-selected{border-color:#3476e5;background:#f1f6ff}
         .walk-in-room-option[hidden]{display:none!important}
-        .walk-in-room-option input{width:18px;height:18px;margin:3px 0 0;accent-color:#2563eb}
-        .walk-in-room-option__content{display:grid;gap:7px;min-width:0}
-        .walk-in-room-option__heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-        .walk-in-room-option__heading strong{color:#172b46;font-size:15px}
-        .walk-in-room-option__load{flex:none;padding:4px 8px;border-radius:20px;background:#eef4ff;color:#2459b4;font-size:12px;font-weight:650}
+        .walk-in-room-option input{width:18px;height:18px;margin:0;accent-color:#2563eb}
+        .walk-in-room-option__content{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+        .walk-in-room-option__name{color:#172b46;font-size:15px}
+        .walk-in-room-option__counts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+        .walk-in-room-option__count{padding:4px 8px;border-radius:20px;background:#eef4ff;color:#2459b4;font-size:12px;font-weight:650;white-space:nowrap}
+        .walk-in-room-option__count--examining{background:#e9f7ef;color:#166340}
         .walk-in-room-option__details{display:flex;flex-wrap:wrap;gap:5px 18px;color:#667993;font-size:13px}
         .walk-in-room-option__details strong{color:#344a64;font-weight:600}
-        .walk-in-room-option__availability{color:#16815c;font-size:12px;font-weight:650}
         .walk-in-room-empty{margin:12px 0;padding:14px;border:1px dashed #cbd8e8;border-radius:9px;color:#62758d;text-align:center}
-        @media(max-width:700px){.walk-in-picker-filters{grid-template-columns:1fr}.walk-in-room-option__heading{align-items:flex-start;flex-direction:column;gap:6px}}
+        @container (max-width:490px){
+            [data-walk-in-form] .walk-in-room-options > .walk-in-room-option[data-room-option]{grid-template-columns:auto minmax(0,1fr);gap:8px 10px;padding:10px 12px}
+            .walk-in-room-option__counts{grid-column:2;justify-content:flex-start}
+            .walk-in-room-option__count{padding:3px 6px;font-size:11px}
+        }
+        @media(max-width:700px){.walk-in-picker-filters{grid-template-columns:1fr}}
     </style>
     @endpush
     <section class="{{ $cardClass }}">
         <h2>1. Tìm hồ sơ bệnh nhân</h2>
         <p id="identifier-help">Nhập chính xác mã bệnh nhân, số điện thoại đăng nhập hoặc số CCCD.</p>
-        @php($identifier = old('identifier'))
+        @php
+            $identifier = old('identifier');
+        @endphp
         <form class="{{ $isAdmin ? 'flex flex-wrap items-end gap-3' : 'employee-filter' }}" method="post" action="{{ route($walkInRoute.'.search') }}">@csrf
             <div class="{{ $isAdmin ? 'min-w-0 flex-1 basis-60' : 'employee-filter__field' }}">
                 <label for="identifier">Thông tin tìm kiếm</label>
@@ -145,7 +178,9 @@
         <select id="patient_id" name="patient_id" data-lookup-native>
             <option value="">Chọn hồ sơ từ kết quả tìm kiếm</option>
             @foreach ($patients as $patient)
-                @php($profile = $profiles[$patient->id])
+                @php
+                    $profile = $profiles[$patient->id];
+                @endphp
                 <option value="{{ $patient->id }}" @selected($selectedPatientId === (string) $patient->id)
                     data-full-name="{{ $profile['full_name'] }}" data-birth-date="{{ $profile['date_of_birth'] }}"
                     data-gender="{{ $profile['gender'] }}" data-citizen-id="{{ $profile['citizen_id_number'] }}"
@@ -165,7 +200,7 @@
         <label><input type="checkbox" name="confirm_search" value="1" @checked($patientMode === 'new' && old('confirm_search'))> Tôi đã tìm hồ sơ trước khi tạo bệnh nhân mới.</label>
         <h2>3. Chọn phòng khám</h2>
         <label for="reason_for_visit">Lý do khám</label><textarea id="reason_for_visit" name="reason_for_visit" maxlength="1000" rows="2">{{ is_string(old('reason_for_visit')) ? old('reason_for_visit') : '' }}</textarea>
-        <p>Lọc các phòng đang có bác sĩ tiếp nhận. Số lượt trong ngày gồm bệnh nhân đang chờ khám, đang khám, chờ dịch vụ hoặc quay lại.</p>
+        <p>Lọc các phòng đang có bác sĩ tiếp nhận và xem số lượt đang chờ hoặc đang khám trong ngày.</p>
         <div class="walk-in-picker-filters" aria-label="Bộ lọc phòng khám">
             <label for="walk-in-room-filter">Phòng khám
                 <select id="walk-in-room-filter" data-room-filter="room"><option value="">Tất cả phòng khám</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->name }}</option>@endforeach</select>
@@ -177,16 +212,23 @@
                 <select id="walk-in-doctor-filter" data-room-filter="doctor"><option value="">Tất cả bác sĩ</option>@foreach($doctors as $doctor)<option value="{{ $doctor->id }}">{{ $doctor->full_name }}</option>@endforeach</select>
             </label>
         </div>
-        <div class="walk-in-room-options" data-room-options>
+        <div class="walk-in-room-options" data-room-options role="region" aria-label="Danh sách phòng khám đang tiếp nhận" tabindex="0">
             @foreach($scheduleOptions as $schedule)
-                @php($currentRoomLoad = (int) ($roomVisitCounts[$schedule->examination_room_id] ?? 0))
+                @php
+                    $counts = $roomVisitCounts[$schedule->examination_room_id] ?? [];
+                    $waitingCount = ($counts['WAITING'] ?? 0) + ($counts['WAITING_FOR_RETURN'] ?? 0);
+                    $examiningCount = ($counts['IN_EXAMINATION'] ?? 0) + ($counts['RETURNING'] ?? 0);
+                @endphp
                 <label class="walk-in-room-option {{ (string) old('schedule_id') === (string) $schedule->id ? 'is-selected' : '' }}"
                     data-room-option data-room-id="{{ $schedule->examination_room_id }}" data-specialty-id="{{ $schedule->specialty_id }}" data-doctor-id="{{ $schedule->doctor_id }}">
                     <input type="radio" name="schedule_id" value="{{ $schedule->id }}" required @checked((string) old('schedule_id') === (string) $schedule->id)>
                     <span class="walk-in-room-option__content">
-                        <span class="walk-in-room-option__heading"><strong>{{ $schedule->examinationRoom?->name ?? 'Phòng khám' }}</strong><span class="walk-in-room-option__load">{{ $currentRoomLoad }} lượt đang xử lý</span></span>
+                        <strong class="walk-in-room-option__name">{{ $schedule->examinationRoom?->name ?? 'Phòng khám' }}</strong>
                         <span class="walk-in-room-option__details"><span>Chuyên khoa: <strong>{{ $schedule->specialty?->name ?? '—' }}</strong></span><span>Bác sĩ: <strong>{{ $schedule->doctor?->full_name ?? '—' }}</strong></span></span>
-                        <span class="walk-in-room-option__availability">Đang tiếp nhận bệnh nhân</span>
+                    </span>
+                    <span class="walk-in-room-option__counts">
+                        <span class="walk-in-room-option__count">{{ $waitingCount }} lượt đang chờ</span>
+                        <span class="walk-in-room-option__count walk-in-room-option__count--examining">{{ $examiningCount }} lượt đang khám</span>
                     </span>
                 </label>
             @endforeach

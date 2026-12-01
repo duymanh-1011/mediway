@@ -50,6 +50,21 @@ class PaymentTransaction extends Model
         return $this->belongsTo(QrPayment::class);
     }
 
+    public function paidQrForReceipt(Payable $payable): ?QrPayment
+    {
+        if ($this->transaction_result !== 'SUCCESS' || $this->payment_method !== 'QR'
+            || (int) $this->payable_id !== (int) $payable->id || ! QrPayment::supports($payable)) {
+            return null;
+        }
+
+        $payment = $this->qrPayment;
+        if ($payment?->status !== 'PAID' || (int) $payment->medical_visit_id !== (int) $payable->medical_visit_id) {
+            return null;
+        }
+
+        return $payment->items->contains('payable_id', $payable->id) ? $payment : null;
+    }
+
     public function cashPaymentBatch(): BelongsTo
     {
         return $this->belongsTo(CashPaymentBatch::class);

@@ -22,6 +22,54 @@ class AdminViewsTest extends TestCase
 
     private const UNTRANSLATED_UI_PATTERN = '/\b(ACTIVE|INACTIVE|PENDING|PROCESSING|COMPLETED|CANCELLED|PAID|UNPAID|WAITING|CALLED|IN_SERVICE|RETURN_AFTER_SERVICE|Dashboard|Administration System|KIOSK|Kiosk|SUCCESS|Slot|slot|Check-in|check-in|IP Address|User Agent|FILE|file)\b/';
 
+    public function test_admin_sidebar_uses_parent_pages_and_one_status_settings_entry(): void
+    {
+        $this->seed(WorkflowFixtureSeeder::class);
+        $this->withoutVite();
+        $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail());
+        $groups = [
+            'appointment' => 'lịch hẹn', 'visit' => 'lượt khám', 'queue' => 'hàng đợi',
+            'service' => 'dịch vụ', 'payment' => 'thanh toán',
+        ];
+        $settings = route('admin.status-settings.index');
+
+        $response = $this->get(route('admin.dashboard'))->assertOk();
+        preg_match('/<aside\b.*?<\/aside>/s', $response->getContent(), $sidebar);
+        $this->assertStringContainsString('Nhóm dịch vụ y tế', $sidebar[0]);
+        $this->assertStringContainsString('href="'.$settings.'"', $sidebar[0]);
+        $this->assertSame(1, substr_count($sidebar[0], 'Cấu hình trạng thái'));
+        foreach (['patient-medical-history', 'personal-health-records', 'medical-services', 'diseases',
+            'clinical-notes', 'diagnoses', 'conclusions', 'service-results', 'prescriptions',
+            ...array_map(fn ($group) => $group.'-statuses', array_keys($groups))] as $removed) {
+            $this->assertStringNotContainsString('href="'.route('admin.'.$removed.'.index').'"', $sidebar[0]);
+        }
+
+        foreach ($groups as $group => $label) {
+            $sectionUrl = route('admin.status-settings.index', ['group' => $group]);
+            $page = $this->get($sectionUrl)->assertOk()->assertSeeText('Danh sách trạng thái '.$label);
+            $status = $page->viewData('statuses')->first();
+            $detail = route('admin.'.$group.'-statuses.show', $status);
+            $edit = route('admin.'.$group.'-statuses.edit', $status);
+            $page->assertSee('href="'.$detail.'"', false)->assertSee('href="'.$edit.'"', false);
+            $this->get($detail)->assertOk()->assertSee('href="'.$sectionUrl.'"', false);
+            $this->get($edit)->assertOk()->assertSee('href="'.$sectionUrl.'"', false);
+        }
+
+        $this->get(route('admin.status-settings.index', ['group' => 'payment', 'is_active' => '1', 'permission' => '1']))
+            ->assertOk()->assertViewHas('statuses', fn ($statuses) => $statuses->isNotEmpty()
+                && $statuses->every(fn ($status) => $status->is_active && $status->allows_service_execution));
+
+        $status = VisitStatus::firstOrFail();
+        $this->put(route('admin.visit-statuses.update', $status), [
+            'description' => 'Mô tả cập nhật từ trang cấu hình',
+            'is_active' => (int) $status->is_active,
+            'allows_transition' => (int) $status->allows_transition,
+            'process_order' => $status->process_order,
+        ])->assertRedirect(route('admin.visit-statuses.show', $status));
+        $this->get(route('admin.status-settings.index', ['group' => 'visit', 'q' => 'Mô tả cập nhật từ trang cấu hình']))
+            ->assertOk()->assertViewHas('statuses', fn ($statuses) => $statuses->total() === 1 && $statuses->first()->is($status));
+    }
+
     public function test_admin_get_routes_render_without_server_errors(): void
     {
         $this->seed(WorkflowFixtureSeeder::class);
@@ -190,7 +238,8 @@ class AdminViewsTest extends TestCase
         $editLink = $pages['show']->query('//main//a[@href="'.route('admin.service-results.edit', $result->id).'" and contains(@class,"admin-btn-secondary")]');
         $this->assertCount(1, $editLink);
         $this->assertSame('Sửa', trim($editLink->item(0)->textContent));
-        $this->assertCount(1, $pages['show']->query('//main//a[@href="'.route('admin.service-results.index').'" and contains(@class,"admin-btn-secondary")]'));
+        $orderUrl = route('admin.service-orders.show', $result->serviceOrderItem->serviceOrder);
+        $this->assertCount(1, $pages['show']->query('//main//a[@href="'.$orderUrl.'" and contains(@class,"admin-btn-secondary")]'));
         $backLink = $pages['edit']->query('//main//div[contains(@class,"result-header")]//a[@href="'.route('admin.service-results.show', $result->id).'" and contains(@class,"admin-btn-secondary") and not(ancestor::form)]');
         $this->assertCount(1, $backLink);
         $this->assertSame('← Quay lại', trim($backLink->item(0)->textContent));

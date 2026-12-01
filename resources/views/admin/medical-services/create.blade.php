@@ -11,7 +11,7 @@
     <span aria-hidden="true">/</span>
     <span>Danh mục</span>
     <span aria-hidden="true">/</span>
-    <span>Dịch vụ y tế</span>
+    <a href="{{ route('admin.service-groups.index') }}">Nhóm dịch vụ y tế</a>
     <span aria-hidden="true">/</span>
     <strong aria-current="page">Thêm mới</strong>
 @endsection
@@ -32,9 +32,7 @@
         </div>
 
         <a
-            href="{{ route(
-                'admin.medical-services.index'
-            ) }}"
+            href="{{ $originGroup ? route('admin.service-groups.show', $originGroup) : route('admin.service-groups.index') }}"
             class="admin-btn admin-btn-secondary"
         >
             ← Quay lại
@@ -44,9 +42,7 @@
 
     <form novalidate
         method="POST"
-        action="{{ route(
-            'admin.medical-services.store'
-        ) }}"
+        action="{{ route('admin.medical-services.store', $originGroup ? ['group_id' => $originGroup->id] : []) }}"
     >
 
         @csrf
@@ -60,9 +56,7 @@
             <div class="form-actions">
 
                 <a
-                    href="{{ route(
-                        'admin.medical-services.index'
-                    ) }}"
+                    href="{{ $originGroup ? route('admin.service-groups.show', $originGroup) : route('admin.service-groups.index') }}"
                     class="admin-btn admin-btn-secondary"
                 >Hủy</a>
 

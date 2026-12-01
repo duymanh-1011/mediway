@@ -498,12 +498,8 @@
 
 .f08-nowrap { white-space: nowrap; }
 
-/* Keep the complete ledger accessible inside its own scroll region. */
 .f08 .f08-tablewrap { overscroll-behavior-x: contain; }
-.f08 table td:nth-child(2) { min-width: 132px; }
-.f08 table td:nth-child(3) { min-width: 120px; }
-.f08 table td:nth-child(7) { min-width: 136px; }
-.f08 table td:nth-child(9) { min-width: 184px; }
+.f08 table.f08-patient-table { min-width: 0; }
 .f08 table td strong { font-weight: 600; }
 .f08 .f08-field label { margin-bottom: 0; }
 .f08 .f08-field input::placeholder { color: #7b8a9f; opacity: 1; }

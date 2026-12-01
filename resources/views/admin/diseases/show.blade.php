@@ -11,13 +11,12 @@
     <span aria-hidden="true">/</span>
     <span>Danh mục</span>
     <span aria-hidden="true">/</span>
-    <span>Danh mục bệnh</span>
+    <a href="{{ route('admin.disease-groups.show', $disease->disease_group_id) }}">Nhóm bệnh</a>
     <span aria-hidden="true">/</span>
     <strong aria-current="page">@include('admin.layouts.partials.record-code', ['code' => $disease->disease_code])</strong>
 @endsection
 
 @section('content')
-    @include('admin.layouts.partials.disease-catalog-tabs')
 
     <div class="page-header">
 
@@ -36,12 +35,8 @@
 
         <div class="header-actions">
 
-            <a class="admin-btn admin-btn-detail" href="{{ route('admin.disease-groups.show', $disease->disease_group_id) }}">Xem nhóm bệnh</a>
-
             <a
-                href="{{ route(
-                    'admin.diseases.index'
-                ) }}"
+                href="{{ route('admin.disease-groups.show', $disease->disease_group_id).'#group-diseases' }}"
                 class="admin-btn admin-btn-secondary"
             >← Quay lại</a>
 

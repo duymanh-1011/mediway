@@ -33,7 +33,7 @@
         <div class="admin-u-5786f359">
 
             <a
-                href="{{ route('admin.conclusions.index') }}"
+                href="{{ route('admin.visits.show', $conclusion->medical_visit_id).'#conclusion' }}"
                 class="admin-btn admin-btn-secondary"
             >← Quay lại</a>
 

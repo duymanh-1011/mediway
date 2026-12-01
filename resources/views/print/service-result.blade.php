@@ -43,12 +43,26 @@
     <x-print.patient-information :patient="$patient" :visit="$visit"
         :include-profile-details="$includeProfileDetails ?? false" :phone="$phone ?? null" />
 
+    <section class="print-section" aria-labelledby="result-order">
+        <h2 class="print-heading" id="result-order"><span>II.</span> Thông tin chỉ định</h2>
+        <x-print.fields :values="array_filter([
+            'Bác sĩ chỉ định' => $order->orderedByDoctor?->full_name,
+            'Ngày giờ chỉ định' => $order->ordered_at?->format('d/m/Y H:i'),
+            'Ngày giờ thực hiện' => $record->started_at?->format('d/m/Y H:i'),
+            'Ngày giờ ghi kết quả' => $result->resulted_at?->format('d/m/Y H:i'),
+            'Lý do chỉ định' => $order->reason,
+            'Nguồn dữ liệu' => ($result->template_snapshot['device_source'] ?? null) === 'test' ? 'Dữ liệu thử' : null,
+        ])" :wide="['Lý do chỉ định']" />
+    </section>
+
     <section class="print-section" aria-labelledby="result-content">
-        <h2 class="print-heading" id="result-content"><span>II.</span> Nội dung kết quả</h2>
+        <h2 class="print-heading" id="result-content"><span>III.</span> Nội dung kết quả</h2>
         <h3 class="print-heading print-result-title">Kết quả {{ $record->medicalService?->name ?: 'dịch vụ' }}</h3>
         @if ($templateRows)
             <div class="print-result-details">
-                <p class="print-document-text"><strong>Kỹ thuật:</strong></p>
+                @if ($templateSections['technical'])
+                    <p class="print-document-text"><strong>Kỹ thuật:</strong></p>
+                @endif
                 @foreach ($templateSections['technical'] as $row)
                     @if (isset($row['measurements']))
                         <h4>{{ $row['label'] }}</h4>

@@ -87,11 +87,18 @@ class EmployeePayableReadOnlyTest extends TestCase
 
     public function test_cashier_can_open_real_payables_list(): void
     {
-        $this->actingAs($this->account('NV000004'))
-            ->get(route('employee.payments.index'))
-            ->assertOk()
-            ->assertSee('Danh sách khoản phải thu')
-            ->assertSee('PT000012');
+        $charge = Payable::where('payable_code', 'PT000012')->sole();
+        $patient = $charge->medicalVisit->patient;
+        $url = route('employee.payments.patient', $patient);
+        $response = $this->actingAs($this->account('NV000004'))->get(route('employee.payments.index'))
+            ->assertOk()->assertSee('Danh sách bệnh nhân có khoản phải thu')->assertSee($url)
+            ->assertDontSee('PT000012')->assertDontSee('Hủy khoản thu');
+        $this->assertSame(1, $response->viewData('patients')->getCollection()->where('id', $patient->id)->count());
+        $this->get($url)->assertOk()->assertSee('PT000012')->assertSee('PT000011')->assertDontSee('PT000010')
+            ->assertDontSee(route('employee.payments.cancel', $charge))
+            ->assertDontSee(route('employee.payments.collect.create', $charge));
+        $this->get(route('employee.payments.show', $charge))->assertOk()
+            ->assertSee(route('employee.payments.cancel', $charge));
     }
 
     public function test_list_and_detail_show_compact_real_payment_content(): void
@@ -99,7 +106,7 @@ class EmployeePayableReadOnlyTest extends TestCase
         $cashier = $this->account('NV000004');
         $item = \App\Models\ServiceOrderItem::with(['medicalService', 'payable'])->whereHas('medicalService')->whereHas('payable')->firstOrFail();
         $payable = $item->payable;
-        $this->actingAs($cashier)->get($this->searchUrl($payable->payable_code))
+        $this->actingAs($cashier)->get(route('employee.payments.patient', $payable->medicalVisit->patient))
             ->assertOk()->assertSee('Phí dịch vụ '.$item->medicalService->name)->assertDontSee('Mã khoản thu / lượt khám');
         $this->get(route('employee.payments.show', $payable))
             ->assertOk()->assertSee('Phí dịch vụ '.$item->medicalService->name)->assertDontSee('Mã lượt khám');
@@ -136,10 +143,10 @@ class EmployeePayableReadOnlyTest extends TestCase
 
     public function test_search_returns_only_matching_payable(): void
     {
-        $this->actingAs($this->account('NV000004'))->get($this->searchUrl('PT000012'))
-            ->assertOk()
-            ->assertSee('PT000012')
-            ->assertDontSee('PT000011');
+        $patient = Payable::where('payable_code', 'PT000012')->sole()->medicalVisit->patient;
+        $result = $this->actingAs($this->account('NV000004'))->get($this->searchUrl('PT000012'))->assertOk();
+        $this->assertEquals([$patient->id], $result->viewData('patients')->getCollection()->modelKeys());
+        $this->assertEquals(1, $result->viewData('patients')->first()->charge_count);
     }
 
     public function test_cashier_can_search_payables_by_patient_citizen_id_or_phone(): void
@@ -150,10 +157,9 @@ class EmployeePayableReadOnlyTest extends TestCase
 
         foreach ([$patient->detail->citizen_id_number, $patient->user->phone] as $keyword) {
             $response = $this->get($this->searchUrl($keyword))
-                ->assertOk()->assertSee('PT000012')->assertDontSee('PT000010');
+                ->assertOk()->assertSee($patient->patient_code)->assertDontSee('PT000010');
             $this->assertNotEmpty($keyword);
-            $this->assertSame([$patient->id], $response->viewData('payables')->getCollection()
-                ->pluck('medicalVisit.patient.id')->unique()->values()->all());
+            $this->assertSame([$patient->id], $response->viewData('patients')->getCollection()->modelKeys());
         }
     }
 
@@ -166,11 +172,11 @@ class EmployeePayableReadOnlyTest extends TestCase
         $url = $this->searchUrl($phone, ['payment_type' => 'SERVICE_FEE']);
         parse_str(parse_url($url, PHP_URL_QUERY), $query);
         $this->assertStringNotContainsString($phone, $url);
-        $detail = route('employee.payments.show', ['payable' => $payable, ...$query]);
+        $detail = route('employee.payments.patient', ['patient' => $payable->medicalVisit->patient, ...$query]);
         $this->get($url)->assertOk()->assertSee($detail);
         $this->get($detail)->assertOk()->assertSee($url);
         $this->get($this->searchUrl('PT000010'))->assertOk()->assertDontSee('PT000012');
-        $this->get($url)->assertOk()->assertSee('PT000012');
+        $this->get($url)->assertOk()->assertSee($payable->medicalVisit->patient->patient_code);
 
         $this->post(route('employee.payments.filter'), ['reset' => 1, 'search' => $query['search']])
             ->assertRedirect(route('employee.payments.index'));
@@ -201,7 +207,7 @@ class EmployeePayableReadOnlyTest extends TestCase
             'generated_at' => now(),
         ]);
         $response = $this->get(route('employee.payments.index', $filters))->assertOk();
-        $this->assertSame([$payable->id], $response->viewData('payables')->getCollection()->modelKeys());
+        $this->assertSame([$payable->medicalVisit->patient_id], $response->viewData('patients')->getCollection()->modelKeys());
     }
 
     public function test_payment_type_and_status_filters_work(): void
@@ -213,9 +219,7 @@ class EmployeePayableReadOnlyTest extends TestCase
                 'payment_status_id' => $unpaid->id,
             ]))
             ->assertOk()
-            ->assertSee('PT000012')
-            ->assertDontSee('PT000010')
-            ->assertDontSee('PT000004');
+            ->assertViewHas('patients', fn ($patients) => $patients->count() === 1 && (int) $patients->first()->charge_count === 2 && (int) $patients->first()->amount_due === 270000);
     }
 
     public function test_date_filter_returns_empty_list_outside_seeded_dates(): void
@@ -291,12 +295,12 @@ class EmployeePayableReadOnlyTest extends TestCase
         $url = $this->searchUrl('PT000012');
         \Illuminate\Support\Facades\DB::enableQueryLog();
         \Illuminate\Support\Facades\DB::flushQueryLog();
-        $this->get($url)->assertOk()->assertSee('PT000012');
+        $this->get($url)->assertOk()->assertViewHas('patients', fn ($list) => $list->count() === 1);
         $single = count(\Illuminate\Support\Facades\DB::getQueryLog());
         \Illuminate\Support\Facades\DB::flushQueryLog();
         $response = $this->get(route('employee.payments.index'))->assertOk();
         $many = count(\Illuminate\Support\Facades\DB::getQueryLog());
-        $this->assertGreaterThan(1, $response->viewData('payables')->count());
+        $this->assertGreaterThan(1, $response->viewData('patients')->count());
         $this->assertLessThanOrEqual($single + 2, $many, 'Query count grew with the number of payables.');
     }
 
@@ -306,23 +310,30 @@ class EmployeePayableReadOnlyTest extends TestCase
         $response = $this->actingAs($this->account('NV000004'))->get($this->searchUrl('PT000012', [
             'payment_type' => 'SERVICE_FEE', 'payment_status_id' => $status->id,
             'date_from' => '2026-10-15', 'date_to' => '2026-10-15',
-        ]))->assertOk()->assertSee('PT000012')->assertDontSee('PT000011');
-        $this->assertSame(1, $response->viewData('payables')->total());
+        ]))->assertOk()->assertViewHas('patients', fn ($list) => (int) $list->first()->charge_count === 1 && (int) $list->first()->amount_due === 150000);
+        $this->assertSame(1, $response->viewData('patients')->total());
     }
 
     public function test_pagination_limits_to_ten_and_retains_filter_query(): void
     {
         $this->actingAs($this->account('NV000004'));
+        $charge = Payable::where('payable_code', 'PT000012')->sole();
+        for ($i = 1; $i <= 11; $i++) {
+            $patient = \App\Models\Patient::create(['patient_code' => 'BNPAGE'.$i, 'full_name' => 'Bệnh nhân '.$i, 'status' => 'ACTIVE']);
+            $visit = $charge->medicalVisit->replicate()->fill(['patient_id' => $patient->id, 'visit_code' => 'LKPAGE'.$i, 'appointment_id' => null, 'reception_queue_number' => null]);
+            $visit->save();
+            $charge->replicate()->fill(['medical_visit_id' => $visit->id, 'payable_code' => 'PTPAGE'.$i, 'service_order_item_id' => null])->save();
+        }
         $url = $this->searchUrl('PT', ['date_from' => '2026-10-01']);
         $response = $this->get($url)->assertOk();
-        $paginator = $response->viewData('payables');
+        $paginator = $response->viewData('patients');
         $this->assertSame(10, $paginator->perPage());
         $this->assertCount(10, $paginator->items());
         $this->assertGreaterThan(10, $paginator->total());
         $this->assertStringContainsString('date_from=2026-10-01', $paginator->nextPageUrl());
         $this->assertStringContainsString('search=', $paginator->nextPageUrl());
         $this->assertStringNotContainsString('q=', $paginator->nextPageUrl());
-        $second = $this->get($paginator->nextPageUrl())->assertOk()->viewData('payables');
+        $second = $this->get($paginator->nextPageUrl())->assertOk()->viewData('patients');
         $this->assertLessThanOrEqual(10, $second->count());
         $this->assertNotEquals($paginator->items()[0]->id, $second->items()[0]->id);
     }

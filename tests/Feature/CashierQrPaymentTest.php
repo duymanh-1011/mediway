@@ -161,6 +161,73 @@ class CashierQrPaymentTest extends TestCase
             ->assertOk()->assertViewHas('dailySuccessfulPayments', $singles + 1);
     }
 
+    public static function paymentMethods(): array
+    {
+        return [['CASH'], ['QR']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('paymentMethods')]
+    public function test_patient_sees_the_cashier_invoice_once_and_its_printed_details_stay_as_issued(string $method): void
+    {
+        $visit = $this->first->medicalVisit;
+        $ids = [$this->first->id, $this->second->id];
+        $sourceItem = $this->first->serviceOrderItem;
+        $services = \App\Models\MedicalService::whereNotIn('id', [$sourceItem->medical_service_id, $this->second->serviceOrderItem->medical_service_id])
+            ->orderBy('id')->limit(3)->get();
+        foreach ($services as $service) {
+            $item = $sourceItem->replicate()->fill(['medical_service_id' => $service->id]);
+            $item->save();
+            $charge = $this->first->replicate()->fill(['payable_code' => 'PT-FIVE-'.$item->id, 'service_order_item_id' => $item->id]);
+            $charge->save();
+            $ids[] = $charge->id;
+        }
+        $this->assertCount(5, $ids);
+        $this->post(route('employee.payments.collect.store', $this->first), [
+            'payment_method' => $method, 'confirm_payment' => 1, 'payable_ids' => $ids,
+        ])->assertSessionHasNoErrors();
+        if ($method === 'QR') {
+            $qr = QrPayment::sole();
+            $this->post(route('employee.payments.qr.simulate', $qr))->assertSessionHasNoErrors();
+        }
+        $line = $this->first->transactions()->where('transaction_result', 'SUCCESS')->sole();
+        $staffUrl = $method === 'QR' ? route('employee.payments.qr.receipt', $qr) : route('employee.payments.receipt', $line);
+        $issued = $this->get($staffUrl)->assertOk()->viewData('issuedReceipt');
+        $this->assertCount(5, $issued['lines']);
+        $service = $this->first->serviceOrderItem->medicalService;
+        $originalName = $service->name;
+        $service->update(['name' => 'Tên dịch vụ đã cập nhật']);
+        $this->flushSession()->actingAs($visit->patient->user);
+        foreach (['giay-to', 'vien-phi'] as $tab) {
+            $payments = $this->get(route('patient.results.visit', ['visit' => $visit->id, 'tab' => $tab]))
+                ->assertOk()->assertSeeText($issued['number'])->viewData('payments');
+            $this->assertCount(1, $payments->where('title', 'Hóa đơn phí dịch vụ'));
+            $this->assertEquals(630000, $payments->firstWhere('number', $issued['number'])['amount']);
+        }
+        $otherLine = $this->second->transactions()->where('transaction_result', 'SUCCESS')->sole();
+        $this->get(route('patient.results.receipt', [$visit, $otherLine]))
+            ->assertOk()->assertSeeText($originalName)->assertDontSeeText('Tên dịch vụ đã cập nhật')
+            ->assertViewHas('issuedReceipt', $issued);
+        $this->flushSession()->actingAs(User::where('business_code', 'BN000001')->sole())
+            ->get(route('patient.results.receipt', [$visit, $line]))->assertNotFound();
+    }
+
+    public function test_two_separate_service_collections_in_one_visit_produce_two_patient_invoices(): void
+    {
+        $visit = $this->first->medicalVisit;
+        $this->post(route('employee.payments.collect.store', $this->first), [
+            'payment_method' => 'CASH', 'confirm_payment' => 1, 'payable_ids' => [$this->first->id],
+        ])->assertSessionHasNoErrors();
+        $this->post(route('employee.payments.collect.store', $this->second), [
+            'payment_method' => 'QR', 'payable_ids' => [$this->second->id],
+        ])->assertSessionHasNoErrors();
+        $this->post(route('employee.payments.qr.simulate', QrPayment::sole()))->assertSessionHasNoErrors();
+        $rows = $this->flushSession()->actingAs($visit->patient->user)
+            ->get(route('patient.results.visit', ['visit' => $visit->id, 'tab' => 'vien-phi']))
+            ->assertOk()->viewData('payments')->where('title', 'Hóa đơn phí dịch vụ');
+        $this->assertCount(2, $rows->pluck('number')->unique());
+        $this->assertEqualsCanonicalizing([120000, 150000], $rows->pluck('amount')->all());
+    }
+
     public function test_expired_qr_can_be_cancelled_and_replaced_with_a_subset(): void
     {
         $payment = $this->createQr([$this->first->id, $this->second->id]);

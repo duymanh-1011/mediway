@@ -15,10 +15,10 @@
             </a>
 
             <span aria-hidden="true">/</span>
-            <span>Cấu hình trạng thái</span>
+            <a href="{{ route('admin.status-settings.index', ['group' => 'service']) }}">Cấu hình trạng thái</a>
             <span aria-hidden="true">/</span>
 
-            <a href="{{ route('admin.service-statuses.index') }}">
+            <a href="{{ route('admin.status-settings.index', ['group' => 'service']) }}">
                 Trạng thái dịch vụ
             </a>
 
@@ -64,7 +64,7 @@
         {{-- Actions --}}
         <div class="status-top-actions">
 
-            <a href="{{ route('admin.service-statuses.index') }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
+            <a href="{{ route('admin.status-settings.index', ['group' => 'service']) }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
 
             <a href="{{ route(
         'admin.service-statuses.edit',

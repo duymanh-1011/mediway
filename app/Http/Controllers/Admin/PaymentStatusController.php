@@ -12,69 +12,11 @@ class PaymentStatusController extends Controller
     /**
      * Danh sách trạng thái thanh toán.
      */
-    public function index(Request $request)
+    public function index(Request $request, StatusSettingsController $settings): \Illuminate\View\View
     {
-        $query = PaymentStatus::query();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Tìm kiếm theo tên hoặc mô tả
-        |--------------------------------------------------------------------------
-        */
-        if ($request->filled('q')) {
-            $keyword = trim($request->q);
-
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery
-                    ->where(
-                        'name',
-                        'like',
-                        '%'.$keyword.'%'
-                    )
-                    ->orWhere(
-                        'description',
-                        'like',
-                        '%'.$keyword.'%'
-                    );
-            });
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Lọc theo trạng thái sử dụng
-        |--------------------------------------------------------------------------
-        */
-        if ($request->filled('is_active')) {
-            $query->where(
-                'is_active',
-                $request->is_active === '1'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | process_order chỉ dùng để sắp xếp
-        |--------------------------------------------------------------------------
-        |
-        | Không cho Admin chỉnh sửa process_order
-        | tại màn hình Sửa.
-        |
-        */
-        $statuses = $query
-            ->orderBy('process_order')
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString();
-
-        return view(
-            'admin.payment-statuses.index',
-            compact('statuses')
-        );
+        return $settings->index($request, 'payment');
     }
 
-    /**
-     * Chi tiết trạng thái thanh toán.
-     */
     public function show(int $id)
     {
         $status = PaymentStatus::findOrFail($id);

@@ -1,0 +1,135 @@
+{
+  "hematology": {
+    "device": "Máy phân tích huyết học",
+    "specimen": "Máu toàn phần EDTA",
+    "measurements": [
+      {"name": "WBC", "value": "6.2", "unit": "10^9/L"},
+      {"name": "RBC", "value": "4.6", "unit": "10^12/L"},
+      {"name": "HGB", "value": "135", "unit": "g/L"},
+      {"name": "HCT", "value": "41.4", "unit": "%"},
+      {"name": "MCV", "value": "90.0", "unit": "fL"},
+      {"name": "MCH", "value": "29.3", "unit": "pg"},
+      {"name": "MCHC", "value": "326", "unit": "g/L"},
+      {"name": "RDW-CV", "value": "13.2", "unit": "%"},
+      {"name": "PLT", "value": "248", "unit": "10^9/L"},
+      {"name": "MPV", "value": "9.8", "unit": "fL"},
+      {"name": "NEUT%", "value": "58.0", "unit": "%"},
+      {"name": "LYMPH%", "value": "31.0", "unit": "%"},
+      {"name": "MONO%", "value": "7.0", "unit": "%"},
+      {"name": "EOS%", "value": "3.5", "unit": "%"},
+      {"name": "BASO%", "value": "0.5", "unit": "%"}
+    ]
+  },
+  "crp": {
+    "device": "Máy phân tích sinh hóa",
+    "specimen": "Huyết thanh",
+    "measurements": [{"name": "CRP", "value": "4.2", "unit": "mg/L"}]
+  },
+  "glucose": {
+    "device": "Máy phân tích sinh hóa",
+    "specimen": "Huyết thanh",
+    "measurements": [{"name": "Glucose", "value": "5.4", "unit": "mmol/L"}]
+  },
+  "capillary-glucose": {
+    "device": "Máy đo đường huyết mao mạch",
+    "measurements": [{"name": "Glucose mao mạch", "value": "5.4", "unit": "mmol/L"}]
+  },
+  "blood-pressure": {
+    "device": "Máy đo huyết áp điện tử",
+    "measurements": [
+      {"name": "Huyết áp tâm thu", "value": "116", "unit": "mmHg"},
+      {"name": "Huyết áp tâm trương", "value": "74", "unit": "mmHg"}
+    ]
+  },
+  "hba1c": {
+    "device": "Máy phân tích HbA1c",
+    "specimen": "Máu toàn phần EDTA",
+    "measurements": [{"name": "HbA1c", "value": "5.7", "unit": "%"}]
+  },
+  "creatinine": {
+    "device": "Máy phân tích sinh hóa",
+    "specimen": "Huyết thanh",
+    "measurements": [{"name": "Creatinin", "value": "81", "unit": "µmol/L"}]
+  },
+  "lipids": {
+    "device": "Máy phân tích sinh hóa",
+    "specimen": "Huyết thanh",
+    "measurements": [
+      {"name": "Cholesterol toàn phần", "value": "4.8", "unit": "mmol/L"},
+      {"name": "Triglycerid", "value": "1.4", "unit": "mmol/L"},
+      {"name": "HDL-C", "value": "1.2", "unit": "mmol/L"},
+      {"name": "LDL-C", "value": "3.0", "unit": "mmol/L"}
+    ]
+  },
+  "chemistry": {"device": "Máy phân tích sinh hóa"},
+  "urine": {
+    "device": "Máy phân tích nước tiểu",
+    "specimen": "Nước tiểu",
+    "measurements": [
+      {"name": "pH", "value": "6.0"},
+      {"name": "Tỷ trọng", "value": "1.018"},
+      {"name": "Protein", "value": "Âm tính"},
+      {"name": "Glucose", "value": "Âm tính"},
+      {"name": "Thể ceton", "value": "Âm tính"},
+      {"name": "Bilirubin", "value": "Âm tính"},
+      {"name": "Urobilinogen", "value": "0.2", "unit": "mg/dL"},
+      {"name": "Máu", "value": "Âm tính"},
+      {"name": "Nitrit", "value": "Âm tính"},
+      {"name": "Bạch cầu", "value": "Âm tính"}
+    ]
+  },
+  "immunology": {"device": "Hệ thống phân tích vi sinh và miễn dịch"},
+  "xray": {"device": "Máy X-quang kỹ thuật số"},
+  "ct": {"device": "Máy chụp cắt lớp vi tính (CT)"},
+  "mri": {"device": "Máy chụp cộng hưởng từ (MRI)"},
+  "ultrasound": {"device": "Máy siêu âm"},
+  "endoscopy": {"device": "Hệ thống nội soi"},
+  "ecg": {
+    "device": "Máy điện tâm đồ",
+    "fields": {"recording_mode": "Điện tâm đồ 12 chuyển đạo", "calibration": "25 mm/s · 10 mm/mV"},
+    "measurements": [
+      {"name": "Tần số tim", "value": "72", "unit": "nhịp/phút"},
+      {"name": "Khoảng PR", "value": "160", "unit": "ms"},
+      {"name": "Thời gian QRS", "value": "92", "unit": "ms"},
+      {"name": "Khoảng QT", "value": "378", "unit": "ms"},
+      {"name": "QTc (Bazett)", "value": "414", "unit": "ms"},
+      {"name": "Trục QRS", "value": "55", "unit": "°"}
+    ]
+  },
+  "holter": {
+    "device": "Máy ghi điện tâm đồ Holter",
+    "measurements": [
+      {"name": "Thời lượng bản ghi", "value": "24", "unit": "giờ"},
+      {"name": "Tần số tim trung bình", "value": "72", "unit": "nhịp/phút"},
+      {"name": "Tần số tim thấp nhất", "value": "53", "unit": "nhịp/phút"},
+      {"name": "Tần số tim cao nhất", "value": "113", "unit": "nhịp/phút"}
+    ]
+  },
+  "spirometry": {
+    "device": "Máy đo chức năng hô hấp",
+    "measurements": [
+      {"name": "FEV1", "value": "2.8", "unit": "L"},
+      {"name": "FVC", "value": "3.4", "unit": "L"},
+      {"name": "FEV1/FVC", "value": "82.4", "unit": "%"},
+      {"name": "PEF", "value": "6.8", "unit": "L/s"}
+    ]
+  },
+  "audiometry": {"device": "Máy đo thính lực"},
+  "function": {"device": "Thiết bị thăm dò chức năng"},
+  "rehab": {"device": "Thiết bị ghi nhận phục hồi chức năng"},
+  "electrotherapy": {"device": "Máy điện xung trị liệu"},
+  "therapeutic-ultrasound": {"device": "Máy siêu âm trị liệu"},
+  "vitals": {
+    "device": "Máy theo dõi dấu hiệu sinh tồn",
+    "measurements": [
+      {"name": "Mạch", "value": "76", "unit": "nhịp/phút"},
+      {"name": "Huyết áp tâm thu", "value": "116", "unit": "mmHg"},
+      {"name": "Huyết áp tâm trương", "value": "74", "unit": "mmHg"},
+      {"name": "SpO₂", "value": "98", "unit": "%"},
+      {"name": "Nhiệt độ", "value": "36.7", "unit": "°C"}
+    ]
+  },
+  "procedure": {"device": "Thiết bị ghi nhận thủ thuật"},
+  "care": {"device": "Thiết bị ghi nhận chăm sóc ngoại trú"},
+  "other": {"device": "Thiết bị ghi nhận dịch vụ"}
+}

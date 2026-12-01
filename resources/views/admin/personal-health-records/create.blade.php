@@ -16,6 +16,7 @@
 @endsection
 
 @section('content')
+@php($backUrl = $selectedPatient ? route('admin.patients.show', $selectedPatient).'#health' : route('admin.patients.index'))
 <div class="hr-page">
     <div class="hr-heading">
         <div>
@@ -25,7 +26,7 @@
             </p>
         </div>
 
-        <a href="{{ route('admin.personal-health-records.index') }}"
+        <a href="{{ $backUrl }}"
            class="admin-btn admin-btn-secondary">← Quay lại</a>
     </div>
 
@@ -53,7 +54,7 @@
             </div>
 
             <div class="hr-actions">
-                <a href="{{ route('admin.personal-health-records.index') }}"
+                <a href="{{ $backUrl }}"
                    class="admin-btn admin-btn-secondary">Hủy</a>
 
                 <button type="submit" class="admin-btn admin-btn-primary">Lưu</button>

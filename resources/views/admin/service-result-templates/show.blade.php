@@ -52,7 +52,7 @@
                     <tr>
                         <td class="admin-row-number">{{ $loop->iteration }}</td>
                         <td><strong>{{ $field['label'] ?? '—' }}</strong></td>
-                        <td>{{ ['text' => 'Văn bản', 'textarea' => 'Văn bản dài', 'number' => 'Số', 'measurements' => 'Bảng chỉ số'][$field['type'] ?? ''] ?? '—' }}</td>
+                        <td>{{ \App\Models\ServiceResultTemplate::FIELD_TYPES[$field['type'] ?? ''] ?? '—' }}</td>
                         <td>{{ $field['unit'] ?? '—' }}</td>
                         <td>{{ $field['reference'] ?? '—' }}</td>
                         <td><span class="template-required {{ !empty($field['required']) ? 'is-required' : '' }}">{{ !empty($field['required']) ? 'Bắt buộc' : 'Không bắt buộc' }}</span></td>

@@ -31,10 +31,6 @@ class AutoCancelNoShowTest extends TestCase
             true
         );
 
-        config()->set(
-            'appointments_auto_cancel.grace_minutes',
-            30
-        );
     }
 
     private function bookedFixture(
@@ -57,32 +53,35 @@ class AutoCancelNoShowTest extends TestCase
         return $appointment->fresh();
     }
 
-    public function test_no_show_expires_after_the_start_time_and_portal_pages_agree(): void
+    public function test_no_show_expires_exactly_when_the_configured_shift_ends(): void
     {
         $this->withoutVite();
-        config()->set('appointments_auto_cancel.grace_minutes', 0);
         $appointment = $this->bookedFixture();
-        $start = \Carbon\Carbon::parse($appointment->appointment_date->toDateString().' '.$appointment->appointmentTimeSlot->start_time);
+        $schedule = $appointment->appointmentTimeSlot->doctorSchedule;
+        $this->travelTo($appointment->appointment_date->copy()->setTime(8, 0));
+        $schedule->update(['shift_code' => 'MORNING']);
+        app(\App\Services\DoctorShiftHours::class)->update([
+            'morning_start' => '08:00', 'morning_end' => '11:30',
+            'afternoon_start' => '13:30', 'afternoon_end' => '17:00',
+        ]);
+        $this->assertSame('11:30:00', $schedule->fresh()->end_time);
+        $end = $appointment->appointment_date->copy()->setTime(11, 30);
         $this->actingAs($appointment->patient->user);
 
-        $this->travelTo($start->copy()->subSecond());
-        $this->artisan('appointments:expire-unattended')->assertExitCode(0);
-        $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
-        $this->get(route('patient.appointments'))->assertOk()->assertSee('Đã đặt lịch');
-
-        $this->travelTo($start);
+        $this->travelTo($end->copy()->subSecond());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
         $this->assertNull($appointment->fresh()->receptionUnavailableReason());
-
-        $this->travelTo($start->copy()->addSecond());
         $this->get(route('patient.appointments'))->assertOk()->assertSee($appointment->appointment_code)->assertSee('Trễ giờ hẹn');
         $this->get(route('patient.appointments.show', $appointment))->assertOk()->assertSee('Trễ giờ hẹn');
+
+        $this->travelTo($end);
         $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail());
         $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasErrors('appointment');
         $this->assertFalse($appointment->medicalVisit()->exists());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('CANCELLED', $appointment->fresh()->appointmentStatus->name);
+        $this->assertStringContainsString('kết thúc lúc 11:30', $appointment->fresh()->cancellation_reason);
         $this->actingAs($appointment->patient->user);
         $this->get(route('patient.appointments'))->assertOk()->assertDontSee($appointment->appointment_code);
         $this->get(route('patient.appointments.show', $appointment))->assertOk()->assertSee('Đã hủy');
@@ -178,16 +177,18 @@ class AutoCancelNoShowTest extends TestCase
         );
     }
 
-    public function test_not_yet_past_grace_period_is_not_cancelled(): void
+    public function test_an_afternoon_booking_waits_for_its_own_shift_end(): void
     {
         $appointment = $this->bookedFixture();
-        $deadline = \Carbon\Carbon::parse($appointment->appointment_date->toDateString().' '.$appointment->appointmentTimeSlot->start_time)
-            ->addMinutes(30);
-        $this->travelTo($deadline);
+        $slot = $appointment->appointmentTimeSlot;
+        $slot->doctorSchedule->update(['start_time' => '13:30:00', 'end_time' => '18:00:00']);
+        $slot->update(['start_time' => '14:00:00', 'end_time' => '14:30:00']);
+        $deadline = $appointment->appointment_date->copy()->setTime(18, 0);
+        $this->travelTo($deadline->copy()->subSecond());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
 
-        $this->travelTo($deadline->copy()->addSecond());
+        $this->travelTo($deadline);
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('CANCELLED', $appointment->fresh()->appointmentStatus->name);
     }

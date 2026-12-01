@@ -42,7 +42,7 @@
         </div>
 
         <div class="hd-actions">
-            <a href="{{ route('admin.personal-health-records.index', ['patient_id' => $record->patient_id]) }}"
+            <a href="{{ route('admin.patients.show', $record->patient_id) }}#health"
                class="admin-btn admin-btn-secondary">← Quay lại</a>
 
             <a href="{{ route('admin.personal-health-records.edit', $record) }}"

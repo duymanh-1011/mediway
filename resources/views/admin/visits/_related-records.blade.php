@@ -1,4 +1,4 @@
-<section class="card section-spacing admin-list-panel admin-list-panel--embedded">
+<section id="prescription" class="card section-spacing admin-list-panel admin-list-panel--embedded">
     <h3 class="section-title">Đơn thuốc</h3>
     @if($medicalVisit->prescription)
         @php($prescription = $medicalVisit->prescription)

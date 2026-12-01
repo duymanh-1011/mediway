@@ -3,11 +3,11 @@
     <div class="portal-visit-rows">
         @forelse ($payments->filter(fn ($payment) => $payment['can_print']) as $payment)
             <a class="portal-visit-row" href="{{ route('patient.results.receipt', [$record->id, $payment['transaction']->id]) }}">
-                <span><strong>{{ match ($payment['payable']->payment_type) { 'EXAMINATION_FEE' => 'Phiếu thu phí khám', 'SERVICE_FEE' => 'Phiếu thu dịch vụ', 'MEDICINE_FEE' => 'Phiếu thu tiền thuốc', default => 'Phiếu thu' } }}</strong><small>{{ $payment['transaction']->transaction_code }} @if ($payment['date']) · {{ $payment['date']->format('d/m/Y H:i') }} @endif</small></span>
-                <span class="medical-count">Xem phiếu thu</span>
+                <span><strong>{{ $payment['title'] }}</strong><small>{{ $payment['number'] }} @if ($payment['date']) · {{ $payment['date']->format('d/m/Y H:i') }} @endif</small></span>
+                <span class="medical-count">Xem hóa đơn</span>
             </a>
         @empty
-            <p>Chưa có phiếu thu cho lượt khám này.</p>
+            <p>Chưa có hóa đơn cho lượt khám này.</p>
         @endforelse
     </div>
     <div class="portal-visit-section">

@@ -1,22 +1,8 @@
 @php
-    /*
-     * Dữ liệu giao dịch lấy từ Controller.
-     * Không ghi dữ liệu hoặc tạo giao dịch trong view.
-     */
-
-    $receiptNumber = $receiptNumber ?? $transaction->transaction_code;
-    $rawPaidAt = $receiptPaidAt ?? $transaction->paid_at
-        ?? $transaction->confirmed_at
-        ?? ($receiptType === 'prescription' ? null : $transaction->created_at);
-
-    $paidAt = $rawPaidAt
-        ? \Carbon\Carbon::parse($rawPaidAt)
-            ->timezone('Asia/Ho_Chi_Minh')
-        : null;
-
-    $amount = (int) round(
-        (float) ($receiptAmount ?? $transaction->amount ?? 0)
-    );
+    $document = $issuedReceipt;
+    $receiptNumber = $document['number'];
+    $paidAt = $document['paid_at'] ? \Carbon\Carbon::parse($document['paid_at'])->timezone('Asia/Ho_Chi_Minh') : null;
+    $amount = (int) round((float) $document['amount']);
 
     $amountFormatted = number_format(
         $amount,
@@ -24,15 +10,6 @@
         ',',
         '.'
     );
-
-    /*
-     * Chỉ hiển thị thông tin cơ sở khi đã cấu hình.
-     * Không in địa chỉ hoặc số điện thoại giả.
-     */
-
-    $clinicName = config('mediway.clinic_name');
-    $clinicAddress = config('mediway.clinic_address');
-    $clinicPhone = config('mediway.clinic_phone');
 
     /*
      * Đọc tiền thành chữ.
@@ -151,15 +128,11 @@
         }
     }
 
-    $collectorName = $collector?->full_name
-        ?? 'Chưa ghi nhận';
-
+    $collectorName = $document['collector'] ?? 'Chưa ghi nhận';
     $money = static fn ($value) => $value === null ? '—' : number_format((float) $value, 0, ',', '.');
-    $isMedicine = $receiptType === 'prescription';
-    $isExam = $receiptType === 'exam';
-    $examFee = data_get($receiptData ?? $receipt ?? [], 'exam_fee_amount', $payable->amount ?? $amount);
-    $payerAmount = data_get($receiptData ?? $receipt ?? [], 'patient_payable_amount');
-    $insurance = data_get($receiptData ?? $receipt ?? [], 'insurance_allocation');
+    $isExam = $document['type'] === 'exam';
+    $payerAmount = $document['payer_amount'];
+    $insurance = $document['insurance'];
     $insuranceLabels = [
         'government_budget' => 'Nguồn ngân sách chi trả',
         'insurance_unit_price' => 'Đơn giá bảo hiểm y tế',
@@ -177,36 +150,14 @@
             }
         }
     }
-    $patientFields = [
-        'Họ và tên' => $patient->full_name,
-        'Ngày sinh' => $patient->date_of_birth?->format('d/m/Y'),
-        'Giới tính' => $patient->gender ? \App\Models\AdminDisplay::label($patient->gender) : null,
-        'Số CCCD' => $patient->detail?->citizen_id_number,
-        'Số điện thoại' => $patient->user?->phone,
-        'Địa chỉ' => $patient->detail?->current_address ?: $patient->detail?->permanent_address,
-    ];
-    $identifiers = ['Số giao dịch:' => $receiptNumber, 'Mã bệnh nhân:' => $patient->patient_code] + ($receiptIdentifiers ?? []);
-    if ($isMedicine) {
-        $identifiers['Mã đơn thuốc:'] = $prescription->prescription_code;
-    }
-    $rows = $receiptLines ?? match ($receiptType) {
-        'exam' => [['Phí khám bệnh', 'Lần', 1, $examFee, $examFee]],
-        // Mỗi khoản thu dịch vụ lưu giá chỉ định, không có số lượng riêng.
-        'service' => [[$serviceItem->medicalService->name, $serviceItem->medicalService->unit, null,
-            $serviceItem->price_at_order, $serviceItem->price_at_order]],
-        'prescription' => $prescription->items->map(fn ($item) => [
-            $item->medicine->name.($item->medicine->strength ? ' · '.$item->medicine->strength : ''),
-            $item->usage_unit, $item->quantity, $item->unit_price, $item->line_total,
-        ]),
-    };
 @endphp
 
 <x-print.document
     :title="'Phiếu thu '.$receiptNumber"
     heading="HÓA ĐƠN"
     brand-subtitle="Chứng từ thanh toán"
-    :facility="[$clinicName, $visit->examinationRoom?->name, $clinicAddress, $clinicPhone]"
-    :identifiers="$identifiers"
+    :facility="$document['facility']"
+    :identifiers="$document['identifiers']"
     :back-url="$receiptBackUrl ?? route('employee.payments.show', ['payable' => $payable->id])"
     :back-label="$receiptBackLabel ?? 'Quay lại chi tiết'"
     print-label="In phiếu thu A4"
@@ -219,7 +170,7 @@
 
     <section class="print-section" aria-labelledby="receipt-patient">
         <h2 class="print-heading" id="receipt-patient"><span>I.</span> Thông tin bệnh nhân</h2>
-        <x-print.fields :values="$patientFields" :wide="['Họ và tên', 'Địa chỉ']" />
+        <x-print.fields :values="$document['patient']" :wide="['Họ và tên', 'Địa chỉ']" />
     </section>
 
     <section class="print-section" aria-labelledby="receipt-details">
@@ -239,7 +190,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($rows as $line)
+                    @foreach ($document['lines'] as $line)
                         @php([$label, $unit, $quantity, $price, $total] = $line)
                         <tr>
                             <td>{{ $loop->iteration }}</td>

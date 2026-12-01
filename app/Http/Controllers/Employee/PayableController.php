@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
+use App\Models\Patient;
 use App\Models\Payable;
 use App\Models\PaymentStatus;
 use App\Support\EmployeeAccess;
@@ -115,18 +116,7 @@ class PayableController extends Controller
             ->orderBy('id')
             ->get(['id', 'name']);
 
-        // Lấy dữ liệu khoản thu và quan hệ
-        $query = Payable::query()->with([
-            'medicalVisit.patient:id,patient_code,full_name',
-            'medicalVisit.appointment', 'medicalVisit.status', 'activeQrPayments',
-            'serviceOrderItem.serviceStatus', 'serviceOrderItem.result',
-            'serviceOrderItem.medicalService',
-            'transactions' => fn($transaction) =>
-            $transaction
-                ->with('collector:id,employee_code,full_name')
-                ->orderByDesc('id'),
-            'paymentStatus:id,name',
-        ]);
+        $query = Payable::query();
 
         // Tìm kiếm theo:
         // - Mã khoản thu
@@ -225,14 +215,23 @@ class PayableController extends Controller
             );
         }
 
-        // Phân trang 10 khoản/trang
-        // Chỉ đưa các bộ lọc đã kiểm tra, không gồm từ khóa, vào URL.
-        $payables = $query
-            ->orderByDesc('generated_at')
-            ->orderByDesc('id')
-            ->paginate(10)
-            ->appends($urlFilters);
-        $backQuery = $urlFilters + ['page' => $payables->currentPage() > 1 ? $payables->currentPage() : null];
+        $outstanding = Payable::query()->outstandingForPatient()->select('payables.id');
+        $patients = Patient::query()
+            ->join('medical_visits as visits', 'visits.patient_id', '=', 'patients.id')
+            ->joinSub($query->select('payables.id', 'medical_visit_id', 'amount', 'generated_at'), 'charges',
+                'charges.medical_visit_id', '=', 'visits.id')
+            ->leftJoinSub($outstanding, 'unpaid', 'unpaid.id', '=', 'charges.id')
+            ->select('patients.id', 'patients.patient_code', 'patients.full_name')
+            ->selectRaw('COUNT(*) as charge_count, COUNT(unpaid.id) as unpaid_count, MAX(charges.generated_at) as latest_at')
+            ->selectRaw('SUM(CASE WHEN unpaid.id IS NOT NULL THEN charges.amount ELSE 0 END) as amount_due')
+            ->groupBy('patients.id', 'patients.patient_code', 'patients.full_name')
+            ->orderByRaw('CASE WHEN COUNT(unpaid.id) > 0 THEN 0 ELSE 1 END')
+            ->orderByDesc('latest_at')->orderBy('patients.id')
+            ->paginate(10)->appends($urlFilters);
+        $backQuery = $urlFilters;
+        if ($patients->currentPage() > 1) {
+            $backQuery['page'] = $patients->currentPage();
+        }
 
         // Không cache HTML chứa trạng thái lọc cũ
         return response()
@@ -240,7 +239,7 @@ class PayableController extends Controller
                 'employee.payments.index',
                 compact(
                     'employee',
-                    'payables',
+                    'patients',
                     'paymentTypes',
                     'paymentStatuses',
                     'filters',
@@ -253,6 +252,24 @@ class PayableController extends Controller
             )
             ->header('Pragma', 'no-cache')
             ->header('Expires', '0');
+    }
+
+    public function patient(Request $request, Patient $patient)
+    {
+        $employee = app(EmployeeAccess::class)->employee($request->user());
+        $backQuery = self::navigationQuery($request);
+        $payables = Payable::query()
+            ->whereHas('medicalVisit', fn ($visit) => $visit->where('patient_id', $patient->id))
+            ->with([
+                'medicalVisit.appointment', 'medicalVisit.status', 'paymentStatus',
+                'transactions.collector', 'serviceOrderItem.serviceStatus',
+                'serviceOrderItem.medicalService',
+            ])
+            ->orderByDesc('generated_at')->orderByDesc('id')
+            ->paginate(10, ['*'], 'khoan')->appends($backQuery);
+
+        return response()->view('employee.payments.patient', compact('patient', 'payables', 'employee', 'backQuery'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -279,7 +296,7 @@ class PayableController extends Controller
             'serviceOrderItem.serviceStatus', 'serviceOrderItem.result',
             'serviceOrderItem.medicalService',
             'transactions' => fn($query) => $query
-                ->with('collector:id,employee_code,full_name')
+                ->with(['collector:id,employee_code,full_name', 'qrPayment:id,status,medical_visit_id', 'qrPayment.items:id,qr_payment_id,payable_id'])
                 ->orderByDesc('id'),
         ]);
 

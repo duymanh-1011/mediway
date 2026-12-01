@@ -22,10 +22,7 @@
             </a>
 
             <span aria-hidden="true">/</span>
-            <span>Đơn thuốc</span>
-            <span aria-hidden="true">/</span>
-
-            <a href="{{ route('admin.prescriptions.index') }}">
+            <a href="{{ route('admin.visits.show', $prescription->medical_visit_id).'#prescription' }}">
                 Đơn thuốc
             </a>
 
@@ -81,7 +78,7 @@
         {{-- Actions --}}
         <div class="prescription-actions">
 
-            <a href="{{ route('admin.prescriptions.index') }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
+            <a href="{{ route('admin.visits.show', $prescription->medical_visit_id).'#prescription' }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
 
 
             @if (!in_array($prescription->medicalVisit->status?->name, ['COMPLETED', 'INACTIVE'], true))

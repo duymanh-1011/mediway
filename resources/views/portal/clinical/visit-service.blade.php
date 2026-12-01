@@ -35,6 +35,9 @@
                     @if ($result->resulted_at)<p>Ghi nhận lúc {{ $result->resulted_at->format('d/m/Y H:i') }}</p>@endif
                     @if ($result->template_snapshot)
                         <p><strong>{{ $result->template_snapshot['name'] ?? 'Phiếu kết quả' }}</strong></p>
+                        @if (($result->template_snapshot['device_source'] ?? null) === 'test')
+                            <p>Dữ liệu thử</p>
+                        @endif
                         @foreach ($result->templateDisplayRows() as $row)
                             @if (isset($row['measurements']))
                                 <h5>{{ $row['label'] }}</h5>

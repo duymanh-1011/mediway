@@ -11,7 +11,6 @@
     <strong aria-current="page">@include('admin.layouts.partials.record-code', ['code' => $diseaseGroup->disease_group_code])</strong>
 @endsection
 @section('content')
-    @include('admin.layouts.partials.disease-catalog-tabs')
     <div class="admin-page-header">
         <div>
             <h1>{{ $diseaseGroup->name }}</h1>

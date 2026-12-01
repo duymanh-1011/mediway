@@ -48,7 +48,10 @@ class ClinicalRecordsController extends Controller
             'serviceOrders.items.medicalService.serviceGroups', 'serviceOrders.items.serviceStatus', 'serviceOrders.items.performer:id,full_name',
             'serviceOrders.items.result' => fn ($query) => PatientClinicalRecords::restrict($query, 'service_results'),
             'payables.serviceOrderItem.medicalService',
-            'payables.transactions' => fn ($query) => $query->where('transaction_result', 'SUCCESS')->with('collector:id,full_name'),
+            'payables.transactions' => fn ($query) => $query->where('transaction_result', 'SUCCESS')->with([
+                'collector:id,full_name', 'qrPayment:id,order_code,status,medical_visit_id',
+                'qrPayment.items:id,qr_payment_id,payable_id', 'cashPaymentBatch:id,receipt_code,medical_visit_id',
+            ]),
         ])->findOrFail($visit);
 
         $endedAt = $record->examination_ended_at ?? $this->recordedCompletionTimes(collect([$record]))->get($record->id);
@@ -71,15 +74,40 @@ class ClinicalRecordsController extends Controller
         }
 
         $payments = $record->payables->flatMap(function ($payable) {
-            return $payable->transactions->map(fn ($transaction) => [
-                'payable' => $payable, 'transaction' => $transaction,
-                'date' => $transaction->confirmed_at ?? $transaction->paid_at ?? $transaction->started_at ?? $transaction->created_at,
-            ]);
-        })->sortByDesc(fn ($payment) => $payment['date']?->timestamp ?? 0)
-            ->map(fn ($payment) => [...$payment, 'can_print' => ($payment['transaction']->payment_method === 'CASH'
-                || ($payment['transaction']->payment_method === 'QR' && $payment['transaction']->qr_payment_id))
-                && ($payment['payable']->payment_type !== 'MEDICINE_FEE'
-                    || ($record->prescription && (int) $record->prescription->id === (int) $payment['payable']->prescription_id))]);
+            return $payable->transactions->map(fn ($transaction) => $transaction->setRelation('payable', $payable));
+        })->sortBy('id')->groupBy(function ($transaction) {
+            return match (true) {
+                $transaction->payment_method === 'QR' && $transaction->qr_payment_id !== null => 'qr-'.$transaction->qr_payment_id,
+                $transaction->payment_method === 'CASH' && $transaction->cash_payment_batch_id !== null => 'cash-'.$transaction->cash_payment_batch_id,
+                default => 'transaction-'.$transaction->id,
+            };
+        })->map(function (Collection $lines) use ($record) {
+            $transaction = $lines->first();
+            $payable = $transaction->payable;
+            $qr = $transaction->qrPayment;
+            $batch = $transaction->cashPaymentBatch;
+            $canPrint = match ($transaction->payment_method) {
+                'QR' => $transaction->paidQrForReceipt($payable) !== null,
+                'CASH' => !$transaction->cash_payment_batch_id || (int) $batch?->medical_visit_id === (int) $record->id,
+                default => false,
+            };
+
+            return [
+                'transaction' => $transaction,
+                'title' => match ($payable->payment_type) {
+                    'EXAMINATION_FEE' => 'Hóa đơn phí khám',
+                    'SERVICE_FEE' => 'Hóa đơn phí dịch vụ',
+                    'MEDICINE_FEE' => 'Hóa đơn tiền thuốc',
+                    default => 'Hóa đơn thanh toán',
+                },
+                'number' => $qr?->order_code ?? $batch?->receipt_code ?? $transaction->transaction_code,
+                'amount' => $lines->sum('amount'),
+                'date' => $transaction->paid_at ?? $transaction->confirmed_at ?? $transaction->started_at ?? $transaction->created_at,
+                'can_print' => $canPrint && ($payable->payment_type !== 'MEDICINE_FEE'
+                    || ($record->status?->name === 'COMPLETED' && $record->prescription
+                        && (int) $record->prescription->id === (int) $payable->prescription_id)),
+            ];
+        })->sortByDesc('date')->values();
 
         return view('portal.clinical.visit', compact(
             'record', 'patient', 'endedAt', 'tabs', 'tab', 'entries', 'groups', 'visible', 'groupFilter', 'statusFilter', 'sort', 'opened', 'payments'
@@ -108,12 +136,14 @@ class ClinicalRecordsController extends Controller
         }
 
         $builder = app(\App\Support\Payments\ReceiptViewData::class);
-        $data = $receipt->payment_method === 'QR' ? $builder->buildForQr($receipt->qrPayment) : $builder->build($receipt);
+        $data = $builder->forTransaction($receipt);
+
+        $tab = $request->query('tab') === 'vien-phi' ? 'vien-phi' : 'giay-to';
 
         return response()->view('employee.payments.receipt', [
             ...$data,
-            'receiptBackUrl' => route('patient.results.visit', ['visit' => $visit, 'tab' => 'giay-to']),
-            'receiptBackLabel' => 'Quay lại giấy tờ',
+            'receiptBackUrl' => route('patient.results.visit', ['visit' => $visit, 'tab' => $tab]),
+            'receiptBackLabel' => $tab === 'vien-phi' ? 'Quay lại viện phí' : 'Quay lại giấy tờ',
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -136,7 +166,8 @@ class ClinicalRecordsController extends Controller
         $clinicalResult = $this->patientServiceResult($request, $result);
         abort_unless($clinicalResult->hasContent(), 404);
         $clinicalResult->load([
-            'serviceOrderItem.medicalService', 'serviceOrderItem.performer',
+            'serviceOrderItem.medicalService', 'serviceOrderItem.performer', 'serviceOrderItem.performerDoctor',
+            'serviceOrderItem.serviceOrder.orderedByDoctor:id,full_name',
             'serviceOrderItem.serviceOrder.medicalVisit.patient.detail:id,patient_id,current_address,permanent_address,citizen_id_number',
             'serviceOrderItem.serviceOrder.medicalVisit.diagnoses.disease:id,disease_code,name',
             'serviceOrderItem.serviceOrder.medicalVisit.examinationRoom:id,name',

@@ -212,16 +212,15 @@ class EmployeeClassificationPatientHistoryTest extends TestCase
             ->assertSee('href="'.route('admin.patient-medical-history.index').'"', false);
     }
 
-    public function test_standalone_history_sidebar_opens_and_highlights_only_its_own_child(): void
+    public function test_patient_pages_highlight_the_single_patient_menu_link(): void
     {
-        $html = $this->get(route('admin.patient-medical-history.index'))->assertOk()->getContent();
-        $xpath = $this->xpath($html);
-        $items = $xpath->query('//details[contains(@class,"sidebar-submenu") and @open]//a[contains(@class,"active")]');
-        $this->assertCount(1, $items);
-        $this->assertSame('Lịch sử khám', trim($items->item(0)->textContent));
         foreach (['admin.patients.index', 'admin.personal-health-records.index', 'admin.patient-medical-history.index'] as $name) {
-            $response = $this->get(route($name))->assertOk();
-            $response->assertSee('href="'.route('admin.patient-medical-history.index').'"', false);
+            $html = $this->get(route($name))->assertOk()->getContent();
+            $xpath = $this->xpath($html);
+            $items = $xpath->query('//aside//a[contains(@class,"active")]');
+            $this->assertCount(1, $items);
+            $this->assertSame('Bệnh nhân', trim($items->item(0)->textContent));
+            $this->assertSame(route('admin.patients.index'), $items->item(0)->getAttribute('href'));
         }
     }
 

@@ -11,7 +11,7 @@
     <span aria-hidden="true">/</span>
     <span>Danh mục</span>
     <span aria-hidden="true">/</span>
-    <span>Dịch vụ y tế</span>
+    <a href="{{ route('admin.service-groups.index') }}">Nhóm dịch vụ y tế</a>
     <span aria-hidden="true">/</span>
     <strong aria-current="page">@include('admin.layouts.partials.record-code', ['code' => $medicalService->service_code])</strong>
 @endsection
@@ -44,19 +44,14 @@
             @include('admin.layouts.partials.catalog-status', ['record' => $medicalService, 'catalog' => 'medical-services'])
 
             <a
-                href="{{ route(
-                    'admin.medical-services.index'
-                ) }}"
+                href="{{ $backGroup ? route('admin.service-groups.show', $backGroup) : route('admin.service-groups.index') }}"
                 class="admin-btn admin-btn-secondary"
             >
                 ← Quay lại
             </a>
 
             <a
-                href="{{ route(
-                    'admin.medical-services.edit',
-                    $medicalService
-                ) }}"
+                href="{{ route('admin.medical-services.edit', [$medicalService, ...$groupContext]) }}"
                 class="admin-btn admin-btn-secondary"
             >Sửa</a>
 

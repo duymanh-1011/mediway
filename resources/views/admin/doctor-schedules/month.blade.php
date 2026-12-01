@@ -29,38 +29,6 @@
         </form>
     </section>
 
-    <section class="admin-card">
-        <h2>Nhập lịch từ Excel</h2>
-        <p class="form-help">Điền mã phòng khám cho từng ca làm. Chọn GIỮ NGUYÊN nếu muốn giữ ca đã xếp.</p>
-        <form class="admin-filter-form" data-filter-fields="{{ $rooms->count() > 1 ? '2' : '1' }}" data-schedule-upload method="POST" enctype="multipart/form-data" action="{{ route('admin.doctor-schedules.month.import.apply', $doctor) }}">
-            @csrf
-            <input type="hidden" name="month" value="{{ $month }}">
-            <div class="admin-filter-field">
-                <span id="workbook-label" class="form-label">Tệp lịch tháng {{ \Illuminate\Support\Carbon::parse($month.'-01')->format('m/Y') }}</span>
-                <div class="schedule-upload-picker" role="group" aria-labelledby="workbook-label">
-                    <input id="workbook" name="workbook" type="file" accept=".xlsx" hidden>
-                    <button type="button" class="admin-btn admin-btn-secondary" data-select-workbook aria-describedby="workbook-name">Chọn tệp Excel</button>
-                    <span id="workbook-name" aria-live="polite">Chưa chọn tệp</span>
-                </div>
-            </div>
-            @if($rooms->count() > 1)
-                <div class="admin-filter-field">
-                    <label for="import-room">Phòng mặc định cho tệp mẫu cũ</label>
-                    <select id="import-room" name="room_id" data-lookup-native>
-                        <option value="">Tự chọn nếu chỉ có một phòng phù hợp</option>
-                        @foreach($rooms as $room)
-                            <option value="{{ $room->id }}" @selected((int) old('room_id') === $room->id)>{{ $room->room_code }} · {{ $room->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            @endif
-            <div class="admin-filter-actions">
-                <button class="admin-btn admin-btn-primary" type="submit" data-apply-workbook disabled>Xác nhận nhập lịch</button>
-                <a class="admin-btn admin-btn-secondary" href="{{ route('admin.doctor-schedules.month.template', ['month' => $month]) }}">Tải mẫu Excel</a>
-            </div>
-        </form>
-    </section>
-
     <section class="card admin-list-panel">
         @include('admin.layouts.partials.list-heading', ['listTitle' => 'Phân công theo ngày'])
         <div class="admin-list-table-wrap">
@@ -84,12 +52,15 @@
                             </td>
                             @foreach($day['shifts'] as $code => $cell)
                                 <td>
-                                    @php($prefix = 'shift-'.$date.'-'.$code)
+                                    @php
+                                        $prefix = 'shift-'.$date.'-'.$code;
+                                        $room = $cell['schedule']?->examinationRoom;
+                                    @endphp
                                     <details>
                                         <summary class="cursor-pointer">
                                             <span class="admin-badge {{ ['WORKING' => 'admin-badge-success', 'OFF' => 'admin-badge-warning', 'UNCONFIGURED' => 'admin-badge-neutral'][$cell['state']] }}">{{ ['WORKING' => 'Làm việc', 'OFF' => 'Nghỉ', 'UNCONFIGURED' => 'Chưa cấu hình'][$cell['state']] }}</span>
-                                            @if($cell['state'] === 'WORKING' && $cell['schedule']->examinationRoom)
-                                                <span class="schedule-shift-room">{{ $cell['schedule']->examinationRoom->room_code }} · {{ $cell['schedule']->examinationRoom->name }}</span>
+                                            @if($cell['state'] === 'WORKING' && $room)
+                                                <span class="schedule-shift-room">{{ $room->room_code }} · {{ $room->name }}</span>
                                             @endif
                                         </summary>
                                         <p class="my-2">{{ substr($cell['start'], 0, 5) }}–{{ substr($cell['end'], 0, 5) }}</p>
@@ -108,10 +79,17 @@
                                                 <option value="WORKING" @selected($cell['state'] === 'WORKING')>Làm việc</option>
                                                 <option value="OFF" @selected($cell['state'] === 'OFF')>Nghỉ</option>
                                             </select></div>
-                                            @include('admin.doctor-schedules._month-assignment', [
-                                                'prefix' => $prefix, 'specialtyName' => 'specialty_id', 'roomName' => 'room_id',
-                                                'specialtyId' => $cell['schedule']?->specialty_id, 'roomId' => $cell['schedule']?->examination_room_id,
-                                            ])
+                                            <div class="form-group">
+                                                <label for="{{ $prefix }}-room">Phòng khám</label>
+                                                <select id="{{ $prefix }}-room" name="room_id" data-month-room data-lookup-native>
+                                                    <option value="">Chọn phòng</option>
+                                                    @foreach($rooms as $availableRoom)
+                                                        <option value="{{ $availableRoom->id }}" @selected($room?->id === $availableRoom->id)>
+                                                            {{ $availableRoom->room_code }} · {{ $availableRoom->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
                                             <button type="submit" class="btn btn-primary">Lưu ca</button>
                                         </form>
                                     </details>
@@ -124,23 +102,3 @@
         </div>
     </section>
 @endsection
-
-@push('scripts')
-    <script>
-        (() => {
-            const form = document.querySelector('[data-schedule-upload]');
-            const input = form.querySelector('#workbook');
-            const filename = form.querySelector('#workbook-name');
-            const confirm = form.querySelector('[data-apply-workbook]');
-            const sync = () => {
-                const file = input.files[0];
-                filename.textContent = file?.name ?? 'Chưa chọn tệp';
-                confirm.disabled = !file;
-            };
-            form.querySelector('[data-select-workbook]').addEventListener('click', () => input.click());
-            input.addEventListener('change', sync);
-            window.addEventListener('pageshow', sync);
-            sync();
-        })();
-    </script>
-@endpush

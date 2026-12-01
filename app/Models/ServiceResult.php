@@ -110,9 +110,10 @@ class ServiceResult extends Model
             if (! is_array($field) || ! isset($field['key'], $field['label'])) continue;
             $value = $values[$field['key']] ?? null;
             if (($field['type'] ?? null) === 'measurements' && is_array($value)) {
-                $rows[] = ['label' => $field['label'], 'measurements' => array_values(array_filter($value, 'is_array'))];
+                $measurements = array_values(array_filter($value, 'is_array'));
+                if ($measurements) $rows[] = ['label' => $field['label'], 'measurements' => $measurements];
             } elseif (is_scalar($value) && trim((string) $value) !== '') {
-                $rows[] = ['label' => $field['label'], 'value' => (string) $value];
+                $rows[] = ['label' => $field['label'], 'value' => $this->formatTemplateValue($field, (string) $value)];
             }
         }
         return $rows;
@@ -127,11 +128,12 @@ class ServiceResult extends Model
             return ['technical' => [], 'conclusion' => filled($this->result_conclusion) ? $this->result_conclusion : 'Chưa ghi nhận kết luận.'];
         }
 
-        $conclusionKeys = ['conclusion', 'interpretation', 'comment'];
+        $conclusionKey = null;
         $conclusion = null;
-        foreach ($conclusionKeys as $key) {
+        foreach (['conclusion', 'interpretation', 'comment'] as $key) {
             $value = $values[$key] ?? null;
             if (is_scalar($value) && trim((string) $value) !== '') {
+                $conclusionKey = $key;
                 $conclusion = (string) $value;
                 break;
             }
@@ -144,17 +146,30 @@ class ServiceResult extends Model
         foreach ($fields as $field) {
             if (! is_array($field) || ! isset($field['key'], $field['label'])) continue;
             $key = $field['key'];
-            if (in_array($key, $conclusionKeys, true)) continue;
+            if ($key === $conclusionKey) continue;
             $value = $values[$key] ?? null;
             if (($field['type'] ?? null) === 'measurements' && is_array($value)) {
                 $measurements = array_values(array_filter($value, 'is_array'));
                 if ($measurements) $technical[] = ['label' => $field['label'], 'measurements' => $measurements];
             } elseif (is_scalar($value) && trim((string) $value) !== '') {
-                $technical[] = ['label' => $field['label'], 'value' => (string) $value];
+                $technical[] = ['label' => $field['label'], 'value' => $this->formatTemplateValue($field, (string) $value)];
             }
         }
 
         return ['technical' => $technical, 'conclusion' => $conclusion];
+    }
+
+    private function formatTemplateValue(array $field, string $value): string
+    {
+        if (($field['type'] ?? null) !== 'datetime-local') {
+            return $value;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!'.ServiceResultTemplate::DATE_TIME_FORMAT, $value);
+
+        return $date && $date->format(ServiceResultTemplate::DATE_TIME_FORMAT) === $value
+            ? $date->format('d/m/Y H:i')
+            : $value;
     }
 
     /**

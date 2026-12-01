@@ -84,13 +84,16 @@ try:
         if name=='index':
             call('Emulation.setDeviceMetricsOverride',{'width':320,'height':1000,'deviceScaleFactor':1,'mobile':False});time.sleep(.1)
             # Use the freshly created UNPAID fixture, not the first arbitrary row.
-            filtered=submit_filter(info['code'])
+            submit_filter(info['code'])
+            patient_url=val("document.querySelector('.f08-tablewrap tbody .f08-detail-btn').href")
+            assert '/thanh-toan/benh-nhan/' in patient_url
+            call('Page.navigate', {'url': patient_url});time.sleep(.7)
+            assert not val("document.querySelector('.f08-tablewrap .payable-cancel, .f08-tablewrap .f08-pay-btn') !== null")
             for action,selector,expected in (
-                ('detail','.f08-detail-btn','/nhan-vien/thanh-toan/'+str(info['id'])),
-                ('pay','.f08-pay-btn','/nhan-vien/thanh-toan/'+str(info['id'])+'/ghi-nhan'),
+                ('detail','a.f08-detail-btn','/nhan-vien/thanh-toan/'+str(info['id'])),
             ):
                 try:
-                    call('Page.navigate',{'url':filtered});time.sleep(.7)
+                    call('Page.navigate',{'url':patient_url});time.sleep(.7)
                     check=val("(()=>{const w=document.querySelector('.f08-tablewrap'), rows=[...document.querySelectorAll('.f08-tablewrap tbody tr')];const row=rows.find(r=>r.textContent.includes("+json.dumps(info['code'])+"));const a=row?.querySelector("+json.dumps(selector)+");if(!w||!row||!a)return JSON.stringify({found:false,row:!!row,wrapper:!!w,text:row?.innerText});a.scrollIntoView({block:'center',inline:'center',behavior:'instant'});return JSON.stringify({found:true,href:a.href})})()")
                     check=json.loads(check)
                     assert check['found'], (action,'fixture action missing; verify fixture status/date/permissions',check)
@@ -117,6 +120,7 @@ try:
                         if urllib.parse.urlparse(val('location.href')).path==expected: break
                         time.sleep(.1)
                     assert urllib.parse.urlparse(val('location.href')).path==expected, (action,'click did not navigate',val('location.href'))
+                    assert val("!!document.querySelector('.payment-actions a.portal-btn--primary + .payable-cancel')"), 'payment and cancellation must be offered together on the detail page'
                     print('index_mobile_'+action+'_click PASS',flush=True)
                 except Exception:
                     shot=call('Page.captureScreenshot',{'format':'png'})['data']

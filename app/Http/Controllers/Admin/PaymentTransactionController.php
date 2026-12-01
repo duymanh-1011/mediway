@@ -284,7 +284,10 @@ class PaymentTransactionController extends Controller
         */
         if ($request->validated('payment_method') === 'QR') {
             $collector = Employee::activeCashiers()->findOrFail($request->validated('collected_by_employee_id'));
-            $qr = app(\App\Services\QrPaymentService::class)->create($payable->medicalVisit, $collector, [$payable->id]);
+            $qr = app(\App\Services\QrPaymentService::class)->create(
+                $payable->medicalVisit, $collector, [$payable->id],
+                $request->validated('payment_content'), $request->validated('notes'),
+            );
             return to_route('admin.payments.qr.show', $qr);
         }
 
@@ -309,7 +312,7 @@ class PaymentTransactionController extends Controller
             PaymentTransaction::query()
                 ->with([
                     'payable.paymentStatus',
-                    'qrPayment',
+                    'qrPayment.items:id,qr_payment_id,payable_id',
                 ])
                 ->findOrFail($id);
 
@@ -373,6 +376,15 @@ class PaymentTransactionController extends Controller
                 'collector'
             )
         );
+    }
+
+    public function receipt(PaymentTransaction $transaction, \App\Support\Payments\ReceiptViewData $receipts)
+    {
+        return response()->view('employee.payments.receipt', [
+            ...$receipts->forTransaction($transaction),
+            'receiptBackUrl' => route('admin.payment-transactions.show', $transaction),
+            'receiptBackLabel' => 'Quay lại giao dịch',
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**

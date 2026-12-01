@@ -82,9 +82,72 @@ class EmployeeTechnicalParametersTest extends TestCase
         return $item->fresh();
     }
 
+    public function test_device_json_prefills_the_current_form_without_saving_or_bypassing_ownership(): void
+    {
+        config(['service_devices.simulation_enabled' => true]);
+        $item = $this->pendingItem()->serviceOrder->items()
+            ->whereHas('medicalService', fn ($service) => $service->where('service_code', 'DVXN002'))->sole();
+        $url = route('doctor.services.device-data', $item);
+        $this->getJson($url)->assertConflict();
+        $item->payable->update(['payment_status_id' => PaymentStatus::where('allows_service_execution', true)->firstOrFail()->id]);
+        $this->post(route('doctor.services.start', $item))->assertSessionHasNoErrors();
+        $page = $this->get(route('doctor.services.show', $item))->assertOk()
+            ->assertSeeText('Nhận dữ liệu từ máy')->assertSeeText('Máy phân tích sinh hóa');
+        $url = route('doctor.services.device-data', ['item' => $item, 'template_version' => $page->viewData('templateVersion')]);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('simulated', true)
+            ->assertJsonPath('device', 'Máy phân tích sinh hóa')
+            ->assertJsonPath('template_values.measurements.0.name', 'CRP')
+            ->assertJsonPath('template_values.measurements.0.value', '4.2')
+            ->assertJsonMissingPath('template_values.conclusion');
+        $this->assertFalse($item->result()->exists());
+        $this->getJson(route('doctor.services.device-data', ['item' => $item, 'template_version' => str_repeat('0', 64)]))
+            ->assertConflict();
+        $this->flushSession();
+        $this->actingAsDoctorWorkspace(User::where('business_code', 'BS000002')->sole(), 'services')
+            ->getJson($url)->assertNotFound();
+    }
+
     public static function supportedGroups(): array
     {
         return [['XN', 'DVXN001'], ['CDHA', 'DVCD001'], ['TDCN', 'DVTDCN001'], ['TT', 'DVTT001']];
+    }
+
+    public function test_full_device_panel_and_manual_comments_are_saved_and_printed(): void
+    {
+        config(['service_devices.simulation_enabled' => true]);
+        $item = $this->startLaboratory();
+        $page = $this->get(route('doctor.services.show', $item))->assertOk()
+            ->assertSeeText('Mã bệnh phẩm')->assertSeeText('Ngày giờ nhận mẫu')
+            ->assertSeeText('Nhập mã trên nhãn mẫu hoặc phiếu bàn giao mẫu.')
+            ->assertSee('type="datetime-local"', false)
+            ->assertSeeText('Chọn ngày giờ phòng xét nghiệm tiếp nhận mẫu.')
+            ->assertSeeText('Thêm chỉ số');
+        $payload = $this->getJson(route('doctor.services.device-data', [
+            'item' => $item, 'template_version' => $page->viewData('templateVersion'),
+        ]))->assertOk()->assertJsonCount(15, 'template_values.measurements')
+            ->assertJsonMissingPath('template_values.conclusion')->json('template_values');
+        $templateValues = [
+            ...$payload,
+            'specimen_code' => 'BP001',
+            'specimen_collected_at' => '2026-12-01T08:15',
+            'comment' => 'Nhận xét do bác sĩ nhập',
+            'conclusion' => 'Kết luận do bác sĩ nhập',
+        ];
+        $this->saveResult('services', $item, [
+            'template_values' => [...$templateValues, 'specimen_received_at' => '2026-02-30T08:30'],
+        ])->assertSessionHasErrors('template_values.specimen_received_at');
+        $this->saveResult('services', $item, [
+            'received_device_data' => '1',
+            'template_values' => [...$templateValues, 'specimen_received_at' => null],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('test', $item->fresh()->result->template_snapshot['device_source']);
+        $this->assertSame('2026-12-01T08:15', $item->fresh()->result->template_values['specimen_collected_at']);
+        $this->get(route('doctor.services.print', $item))->assertOk()
+            ->assertSeeText('Bác sĩ chỉ định')->assertSeeText('Dữ liệu thử')->assertSeeText('BP001')
+            ->assertSeeText('01/12/2026 08:15')
+            ->assertSeeText('BASO%')->assertSeeText('Nhận xét do bác sĩ nhập')->assertSeeText('Kết luận do bác sĩ nhập');
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('supportedGroups')]

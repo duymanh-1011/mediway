@@ -33,9 +33,7 @@
         <div class="admin-u-5786f359">
 
             <a
-                href="{{ route(
-                    'admin.clinical-notes.index'
-                ) }}"
+                href="{{ route('admin.visits.show', $clinicalNote->medical_visit_id).'#clinical-note' }}"
                 class="admin-btn admin-btn-secondary"
             >← Quay lại</a>
 

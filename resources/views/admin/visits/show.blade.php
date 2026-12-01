@@ -620,7 +620,7 @@
 
     {{-- NỘI DUNG KHÁM --}}
 
-    <div class="card section-spacing">
+    <div id="clinical-note" class="card section-spacing">
 
         <h3 class="section-title">
             Nội dung khám
@@ -712,7 +712,7 @@
 
     {{-- CHẨN ĐOÁN --}}
 
-    <div class="card section-spacing admin-list-panel">
+    <div id="diagnoses" class="card section-spacing admin-list-panel">
 
         <h3 class="section-title">
             Chẩn đoán
@@ -1041,7 +1041,7 @@
 
     {{-- KẾT LUẬN --}}
 
-    <div class="card section-spacing">
+    <div id="conclusion" class="card section-spacing">
 
         <h3 class="section-title">
             Kết luận lượt khám

@@ -61,6 +61,11 @@
 
             <a href="{{ route('admin.payment-transactions.index') }}" class="admin-btn admin-btn-secondary">← Quay lại</a>
 
+            @if ($transaction->transaction_result === 'SUCCESS' && $payable
+                && \App\Models\QrPayment::supports($payable)
+                && ($transaction->payment_method === 'CASH' || $transaction->paidQrForReceipt($payable)))
+                <a href="{{ route('admin.payment-transactions.receipt', $transaction) }}" class="admin-btn admin-btn-detail">Xem hóa đơn</a>
+            @endif
 
             @if ($payable)
 

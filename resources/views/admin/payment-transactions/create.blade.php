@@ -329,7 +329,6 @@
             @error('collected_by_employee_id')<div class="field-error">{{ $message }}</div>@enderror
         </div>
 
-        <fieldset data-cash-details style="border:0;margin:0;padding:0">
         <div class="form-group section-field">
 
             <label for="provider_transaction_code">
@@ -392,8 +391,7 @@
         </div>
 
 
-        </fieldset>
-        <div class="payment-warning" data-cash-confirmation>
+        <div class="payment-warning" data-payment-confirmation>
 
             <strong>
                 Xác nhận giao dịch
@@ -445,15 +443,28 @@
 
     <script>
         const method = document.querySelector('#payment_method');
-        const confirmation = document.querySelector('[data-cash-confirmation]');
+        const confirmation = document.querySelector('[data-payment-confirmation]');
+        const reference = document.querySelector('#provider_transaction_code');
+        const description = confirmation.querySelector('p');
+        const acknowledgement = confirmation.querySelector('.confirm-row span');
+        const cashDescription = description.textContent.trim();
+        const cashAcknowledgement = acknowledgement.textContent.trim();
+        const cashPlaceholder = reference.placeholder;
+        let cashReference = reference.value;
+
         function updateConfirmation() {
-            confirmation.hidden = method.value === 'QR';
-            confirmation.querySelector('input').disabled = confirmation.hidden;
-            const cashDetails = document.querySelector('[data-cash-details]');
-            cashDetails.hidden = confirmation.hidden;
-            cashDetails.disabled = confirmation.hidden;
+            const qr = method.value === 'QR';
+            if (qr && !reference.readOnly) cashReference = reference.value;
+            reference.readOnly = qr;
+            reference.value = qr ? '' : cashReference;
+            reference.placeholder = qr ? 'Tự động cập nhật sau khi đối soát QR' : cashPlaceholder;
+            description.textContent = qr ? 'Hệ thống tạo mã QR và ghi nhận thanh toán sau khi xác minh giao dịch.' : cashDescription;
+            acknowledgement.textContent = qr ? 'Tôi xác nhận thông tin khoản thu để tạo mã QR.' : cashAcknowledgement;
         }
-        method.addEventListener('change', updateConfirmation);
+        method.addEventListener('change', () => {
+            confirmation.querySelector('input').checked = false;
+            updateConfirmation();
+        });
         updateConfirmation();
     </script>
 

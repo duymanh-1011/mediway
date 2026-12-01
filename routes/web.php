@@ -100,6 +100,7 @@ Route::prefix('nhan-vien')->name('employee.')->middleware([\App\Http\Middleware\
             Route::get('/{item}/phieu-ket-qua', [$controller, 'printResult'])->whereNumber('item')->middleware($viewPermission)->name('print');
             Route::get('/{item}/tep/{type}', [$controller, 'document'])->whereNumber('item')->where('type', 'pdf|image')->middleware($viewPermission)->name('document');
             Route::post('/{item}/bat-dau', [$controller, 'start'])->whereNumber('item')->middleware($processPermission)->name('start');
+            Route::get('/{item}/du-lieu-may', [$controller, 'deviceData'])->whereNumber('item')->middleware($processPermission)->name('device-data');
             Route::post('/{item}/ket-qua', [$controller, 'save'])->whereNumber('item')->middleware($processPermission)->name('save');
             Route::post('/{item}/hoan-tat', [$controller, 'complete'])->whereNumber('item')->middleware($processPermission)->name('complete');
         });
@@ -108,6 +109,7 @@ Route::prefix('nhan-vien')->name('employee.')->middleware([\App\Http\Middleware\
 
     Route::get('/thanh-toan', [\App\Http\Controllers\Employee\PayableController::class, 'index'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.index');
     Route::post('/thanh-toan/loc', [\App\Http\Controllers\Employee\PayableController::class, 'filter'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.filter');
+    Route::get('/thanh-toan/benh-nhan/{patient}', [\App\Http\Controllers\Employee\PayableController::class, 'patient'])->whereNumber('patient')->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.view')->name('payments.patient');
     Route::get('/thanh-toan/{payable}/ghi-nhan', [\App\Http\Controllers\Employee\PaymentCollectionController::class, 'create'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.collect.create');
     Route::post('/thanh-toan/{payable}/ghi-nhan', [\App\Http\Controllers\Employee\PaymentCollectionController::class, 'store'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.collect.store');
     Route::patch('/thanh-toan/{payable}/huy', [\App\Http\Controllers\Employee\PayableController::class, 'cancel'])->middleware(\App\Http\Middleware\EmployeeMiddleware::class . ':payment.collect')->name('payments.cancel');
@@ -181,6 +183,7 @@ Route::prefix('bac-si')->name('doctor.')->middleware([\App\Support\Doctor\Doctor
             Route::get('/{item}/phieu-ket-qua', [$controller, 'printResult'])->whereNumber('item')->name('print');
             Route::get('/{item}/tep/{type}', [$controller, 'document'])->whereNumber('item')->where('type', 'pdf|image')->name('document');
             Route::post('/{item}/bat-dau', [$controller, 'start'])->whereNumber('item')->name('start');
+            Route::get('/{item}/du-lieu-may', [$controller, 'deviceData'])->whereNumber('item')->name('device-data');
             Route::post('/{item}/ket-qua', [$controller, 'save'])->whereNumber('item')->name('save');
             Route::post('/{item}/hoan-tat', [$controller, 'complete'])->whereNumber('item')->name('complete');
         });
@@ -295,6 +298,9 @@ Route::prefix('admin')
         Route::middleware(
             [AdminMiddleware::class, ValidateAdminFilters::class]
         )->group(function () {
+            Route::get('status-settings', [\App\Http\Controllers\Admin\StatusSettingsController::class, 'index'])
+                ->name('status-settings.index');
+
             Route::prefix('payments/qr')->name('payments.qr.')->controller(\App\Http\Controllers\Employee\QrPaymentController::class)->group(function () {
                 Route::get('/{payment}', 'show')->name('show');
                 Route::get('/{payment}/status', 'status')->name('status');
@@ -583,6 +589,8 @@ Route::prefix('admin')
                 Route::get('/', 'index')->name('index');
                 Route::get('/shift-hours', 'editShiftHours')->name('shift-hours.edit');
                 Route::put('/shift-hours', 'updateShiftHours')->name('shift-hours.update');
+                Route::get('/batch-template', 'batchTemplate')->name('batch.template');
+                Route::post('/batch-import', 'batchImport')->name('batch.import');
                 Route::get('/template', 'template')->name('template');
                 Route::get('/{doctor}', 'show')->whereNumber('doctor')->name('show');
                 Route::put('/{doctor}', 'update')->whereNumber('doctor')->name('update');
@@ -1190,6 +1198,9 @@ Route::prefix('admin')
             )->name(
                 'payment-transactions.show'
             );
+
+            Route::get('payment-transactions/{transaction}/receipt', [PaymentTransactionController::class, 'receipt'])
+                ->whereNumber('transaction')->name('payment-transactions.receipt');
 
             /*
             |--------------------------------------------------------------------------

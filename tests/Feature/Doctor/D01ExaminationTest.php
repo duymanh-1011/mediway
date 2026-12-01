@@ -89,10 +89,12 @@ final class D01ExaminationTest extends TestCase
                 && ! $queues->pluck('medical_visit_id')->contains($earlier->medical_visit_id));
         $this->get($path.'?shift=AFTERNOON')->assertOk()->assertViewHas('queues', fn ($queues) => $queues->isEmpty());
         $message = 'Vui lòng chọn phòng khám thuộc lịch làm việc của bác sĩ '.$this->user->doctor->full_name.'.';
-        $this->get($path.'?date='.now()->subDay()->toDateString())
+        $denied = $this->get($path.'?date='.now()->subDay()->toDateString())
             ->assertRedirect(route('doctor.examination.rooms.index'))
             ->assertSessionHasErrors(['room' => $message]);
-        $this->get(route('doctor.examination.rooms.index'))->assertOk()->assertSee($message);
+        $sessionCookie = $denied->getCookie(config('session.cookie'), false);
+        $this->withUnencryptedCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->get(route('doctor.examination.rooms.index'))->assertOk()->assertSee($message);
         $this->get(route('doctor.examination.rooms.queue', $otherRoom))
             ->assertRedirect(route('doctor.examination.rooms.index'))
             ->assertSessionHasErrors(['room' => $message]);
@@ -122,6 +124,37 @@ final class D01ExaminationTest extends TestCase
         $this->assertNotEmpty($assignments);
         $this->assertTrue($assignments->every(fn ($schedule) => $schedule->work_date->isToday()
             && $schedule->status === 'ACTIVE' && $schedule->examination_room_id === $room->id));
+    }
+
+    public function test_room_lists_only_the_doctor_working_at_the_current_time(): void
+    {
+        $this->allowFixtureDoctor();
+        $morning = DoctorSchedule::where('doctor_id', $this->user->doctor->id)->whereDate('work_date', today())->sole();
+        $room = $morning->examinationRoom;
+        $afternoonDoctor = Doctor::where('doctor_code', 'BS000002')->sole();
+        $morning->replicate()->fill([
+            'doctor_id' => $afternoonDoctor->id,
+            'start_time' => '14:15:00',
+            'end_time' => '17:45:00',
+            'shift_code' => 'AFTERNOON',
+        ])->save();
+        $url = route('doctor.examination.rooms.index', ['q' => $room->room_code]);
+
+        $this->get($url)->assertOk()->assertDontSeeText($afternoonDoctor->full_name)
+            ->assertViewHas('schedules', fn ($schedules) => $schedules->get($room->id)->pluck('doctor_id')->all() === [$morning->doctor_id]);
+
+        $this->travelTo(now('Asia/Ho_Chi_Minh')->setTime(11, 0));
+        $this->get($url)->assertOk()->assertSeeText('Chưa có bác sĩ trực lúc này')
+            ->assertViewHas('schedules', fn ($schedules) => $schedules->isEmpty())
+            ->assertViewHas('assignedRoomIds', fn ($rooms) => $rooms->has($room->id));
+
+        $this->travelTo(now('Asia/Ho_Chi_Minh')->setTime(14, 15));
+        $this->get($url)->assertOk()->assertSeeText($afternoonDoctor->full_name)
+            ->assertViewHas('schedules', fn ($schedules) => $schedules->get($room->id)->pluck('doctor_id')->all() === [$afternoonDoctor->id]);
+
+        $this->travelTo(now('Asia/Ho_Chi_Minh')->setTime(17, 45));
+        $this->get($url)->assertOk()->assertSeeText('Chưa có bác sĩ trực lúc này')
+            ->assertViewHas('schedules', fn ($schedules) => $schedules->isEmpty());
     }
 
     public function test_doctor_can_call_without_type_gate_but_employee_cannot(): void

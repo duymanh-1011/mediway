@@ -44,6 +44,29 @@ class WalkInReceptionTest extends TestCase
         return Employee::where('employee_code', 'NV000001')->firstOrFail()->user;
     }
 
+    public function test_room_lists_waiting_and_examining_visits_separately(): void
+    {
+        $patient = Patient::where('patient_code', 'BN000005')->firstOrFail();
+        foreach (['WAITING', 'WAITING', 'IN_EXAMINATION', 'RETURNING', 'WAITING_FOR_SERVICE', 'COMPLETED'] as $index => $status) {
+            $visit = $patient->medicalVisits()->create([
+                'visit_code' => 'LK-ROOM-COUNT-'.$index,
+                'doctor_id' => $this->schedule->doctor_id,
+                'specialty_id' => $this->schedule->specialty_id,
+                'examination_room_id' => $this->schedule->examination_room_id,
+                'visit_status_id' => \App\Models\VisitStatus::where('name', $status)->value('id'),
+                'checked_in_at' => now(),
+                'reception_source' => 'WALK_IN',
+            ]);
+            if ($index === 1) {
+                app(\App\Services\ExaminationFeeService::class)->createForVisit($visit);
+            }
+        }
+
+        $this->actingAs($this->receptionist())->get(route('employee.walk-in.create'))->assertOk()
+            ->assertSeeText('1 lượt đang chờ')->assertSeeText('2 lượt đang khám')
+            ->assertDontSeeText('lượt đang xử lý');
+    }
+
     public function test_saving_existing_evening_configuration_reopens_the_room_for_walk_in_reception(): void
     {
         $this->travelTo(now()->setTime(21, 0));

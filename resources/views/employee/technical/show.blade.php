@@ -214,6 +214,9 @@
             @else
                 <section class="tech-result-section" aria-labelledby="saved-template-result-title">
                     <h3 id="saved-template-result-title">{{ $result->template_snapshot['name'] ?? 'Phiếu kết quả' }}</h3>
+                    @if (($result->template_snapshot['device_source'] ?? null) === 'test')
+                        <p class="tech-device-notice">Dữ liệu thử</p>
+                    @endif
                     @php($templateSections = $result->templateSections())
                     <p class="tech-result-summary"><strong>Kỹ thuật:</strong></p>
                     @foreach ($templateSections['technical'] as $row)

@@ -115,7 +115,7 @@ class AdminTableNumberingTest extends TestCase
                 $checked++;
             }
         }
-        $this->assertSame(57, $checked);
+        $this->assertSame(53, $checked);
     }
 
     public function test_row_numbers_continue_on_the_second_page_and_restart_for_filtered_results(): void

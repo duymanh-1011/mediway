@@ -3,7 +3,7 @@
 
 @section(
     'title',
-    'Quản lý nhóm dịch vụ - Mediway'
+    'Nhóm dịch vụ y tế - Mediway'
 )
 
 @section('breadcrumb')
@@ -11,7 +11,7 @@
     <span aria-hidden="true">/</span>
     <span>Danh mục</span>
     <span aria-hidden="true">/</span>
-    <strong aria-current="page">Nhóm dịch vụ</strong>
+    <strong aria-current="page">Nhóm dịch vụ y tế</strong>
 @endsection
 
 @section('content')
@@ -20,7 +20,7 @@
         <div>
 
             <h1 class="page-title">
-                Quản lý nhóm dịch vụ
+                Nhóm dịch vụ y tế
             </h1>
 
             <p class="page-description">
@@ -80,7 +80,7 @@
     </div>
 
     @component('admin.layouts.partials.filter-panel', [
-        'title' => 'Bộ lọc nhóm dịch vụ',
+        'title' => 'Bộ lọc nhóm dịch vụ y tế',
         'description' => 'Lọc theo từ khóa và trạng thái.',
     ])
         <form data-filter-fields="2"
@@ -162,7 +162,7 @@
     @endcomponent
 
     <div class="card admin-list-panel">
-        @include('admin.layouts.partials.list-heading', ['listTitle' => 'Danh sách nhóm dịch vụ'])
+        @include('admin.layouts.partials.list-heading', ['listTitle' => 'Danh sách nhóm dịch vụ y tế'])
 
 
         <div class="table-wrapper admin-list-table-wrap">

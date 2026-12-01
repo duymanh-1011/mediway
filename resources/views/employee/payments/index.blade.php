@@ -8,20 +8,6 @@
 
 @section('content')
 
-    @php
-        $mayCollect = app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.collect', session('employee_workspace_mode'));
-
-        $hasCollectRoute = \Illuminate\Support\Facades\Route::has(
-            'employee.payments.collect.create'
-        );
-
-        $hasDetailRoute = \Illuminate\Support\Facades\Route::has(
-            'employee.payments.show'
-        );
-    @endphp
-
-
-
     <div class="f08">
 
         {{-- HEADER --}}
@@ -33,12 +19,7 @@
 
             <h1>Quản lý khoản phải thu</h1>
 
-            <p>
-                Tra cứu phí khám, phí dịch vụ và tiền thuốc
-                phát sinh hợp lệ tại phòng khám.
-                Ghi nhận thanh toán tiền mặt và theo dõi
-                lịch sử thu ngân.
-            </p>
+            <p>Tra cứu bệnh nhân và chọn khoản cần thu theo từng lượt khám.</p>
 
         </section>
 
@@ -197,435 +178,36 @@
 
         </section>
 
-        {{-- DANH SÁCH KHOẢN PHẢI THU --}}
         <section class="f08-panel">
-
             <div class="f08-panel-head">
-
                 <div>
-
-                    <h2>Danh sách khoản phải thu</h2>
-
-                    <span class="f08-note">
-                        {{ number_format(
-        $payables->total(),
-        0,
-        ',',
-        '.'
-    ) }}
-                        kết quả · tối đa 10 khoản/trang
-                    </span>
-
+                    <h2>Danh sách bệnh nhân có khoản phải thu</h2>
+                    <span class="f08-note">{{ $patients->total() }} bệnh nhân</span>
                 </div>
-
             </div>
-
-            <div class="f08-tablewrap" data-scroll-label="Bảng khoản phải thu, có thể cuộn ngang">
-
-                <table data-mobile-records>
-
-                    <thead>
-                        <tr>
-                            <th>Mã khoản thu</th>
-                            <th>Bệnh nhân</th>
-                            <th>Nội dung</th>
-                            <th>Số tiền</th>
-                            <th>Trạng thái</th>
-                            <th>Phương thức</th>
-                            <th>Người thu tiền</th>
-                            <th>Ngày tạo</th>
-                            <th>Thao tác</th>
-                        </tr>
-                    </thead>
-
+            <div class="f08-tablewrap">
+                <table class="f08-patient-table" data-mobile-records>
+                    <thead><tr>
+                        <th>Bệnh nhân</th><th>Số khoản</th><th>Khoản chưa thu</th>
+                        <th>Số tiền còn phải thu</th><th>Phát sinh gần nhất</th><th>Thao tác</th>
+                    </tr></thead>
                     <tbody>
-
-                        @forelse ($payables as $payable)
-
-                                            @php
-                                                $visit = $payable->medicalVisit;
-                                                $patient = $visit?->patient;
-
-                                                $transactions = $payable->transactions;
-
-                                                $successfulTransactions = $transactions
-                                                    ->where('transaction_result', 'SUCCESS');
-
-                                                $received = (float) $successfulTransactions
-                                                    ->sum('amount');
-
-                                                $hasSuccessfulPayment = $successfulTransactions
-                                                    ->isNotEmpty();
-
-                                                $methods = $transactions
-                                                    ->pluck('payment_method')
-                                                    ->filter()
-                                                    ->unique()
-                                                    ->values();
-
-                                                $collectors = $successfulTransactions
-                                                    ->map(
-                                                        fn($transaction) =>
-                                                            $transaction->collector?->full_name
-                                                    )
-                                                    ->filter()
-                                                    ->unique()
-                                                    ->values();
-
-                                                $status = $payable->paymentStatus?->name;
-                                                $dateReason = app(\App\Services\AppointmentPaymentDateGuard::class)->unavailableReason($payable);
-
-                                                $serviceCancelled =
-                                                    $payable->serviceOrderItem?->serviceStatus?->name
-                                                    === 'CANCELLED';
-
-                                                /*
-                                                 * Điều kiện hiển thị nút Thanh toán.
-                                                 *
-                                                 * Đây chỉ là điều kiện giao diện.
-                                                 * Backend phải kiểm tra lại đầy đủ
-                                                 * trong PaymentCollectionService.
-                                                 */
-                                                $canPay = in_array(
-                                                    $status,
-                                                    ['UNPAID', 'PENDING'],
-                                                    true
-                                                )
-                                                    && (float) $payable->amount > 0
-                                                    && !$hasSuccessfulPayment
-                                                    && !$serviceCancelled;
-
-                                                $isPaid =
-                                                    $status === 'PAID'
-                                                    || $hasSuccessfulPayment;
-
-                                                $paymentType = match (
-                                                $payable->payment_type
-                                                ) {
-                                                    'EXAMINATION_FEE' => 'Phí khám',
-                                                    'SERVICE_FEE' => 'Phí dịch vụ',
-                                                    'MEDICINE_FEE' => 'Tiền thuốc',
-                                                    default =>
-                                                        $payable->payment_type ?? 'Khác',
-                                                };
-
-                                                $statusLabel = match ($status) {
-                                                    'UNPAID' => 'Chưa thanh toán',
-                                                    'PENDING' => 'Chờ xác nhận',
-                                                    'PAID' => 'Đã thanh toán',
-                                                    'CANCELLED' => 'Đã hủy',
-                                                    default => $status ?? 'Chưa xác định',
-                                                };
-
-                                                $statusClass = match ($status) {
-                                                    'PAID' => 'paid',
-                                                    'PENDING' => 'pending',
-                                                    'CANCELLED' => 'cancelled',
-                                                    default => '',
-                                                };
-
-                                                $detailParameters = array_merge(
-                                                    ['payable' => $payable->id],
-                                                    $backQuery
-                                                );
-
-                                                $collectParameters = array_merge(
-                                                    ['payable' => $payable->id],
-                                                    $backQuery
-                                                );
-                                            @endphp
-
-                                            <tr>
-
-                                                {{-- MÃ KHOẢN THU --}}
-                                                <td>
-
-                                                    <span class="f08-code">
-                                                        {{ $payable->payable_code }}
-                                                    </span>
-
-
-                                                </td>
-
-                                                {{-- BỆNH NHÂN --}}
-                                                <td>
-
-                                                    <strong>
-                                                        {{ $patient?->full_name
-                                ?? 'Chưa xác định' }}
-                                                    </strong>
-
-                                                    <span class="f08-sub">
-                                                        {{ $patient?->patient_code ?? '—' }}
-                                                    </span>
-
-                                                </td>
-
-                                                {{-- NỘI DUNG --}}
-                                                <td>
-
-                                                    <strong>
-                                                        {{ $payable->displayContent() }}
-                                                    </strong>
-
-
-                                                </td>
-
-                                                {{-- SỐ TIỀN --}}
-                                                <td class="f08-money">
-
-                                                    {{ number_format(
-                                (float) $payable->amount,
-                                0,
-                                ',',
-                                '.'
-                            ) }} đ
-
-                                                </td>
-
-                                                {{-- TRẠNG THÁI --}}
-                                                <td>
-
-                                                    <span class="f08-pill {{ $statusClass }}">
-                                                        {{ $statusLabel }}
-                                                    </span>
-
-                                                </td>
-
-                                                {{-- PHƯƠNG THỨC --}}
-                                                <td>
-
-                                                    @forelse ($methods as $method)
-
-                                                                            <span class="f08-pill {{
-                                                            $method === 'QR'
-                                                            ? 'qr'
-                                                            : (
-                                                                $method === 'CASH'
-                                                                ? 'cash'
-                                                                : ''
-                                                            )
-                                                                                                                                        }}">
-                                                                                {{ match ($method) {
-                                                            'CASH' => 'Tiền mặt',
-                                                            'QR' => 'QR',
-                                                            default => $method,
-                                                        } }}
-                                                                            </span>
-
-                                                    @empty
-
-                                                        <span class="f08-sub">
-                                                            Chưa có phương thức
-                                                        </span>
-
-                                                    @endforelse
-
-                                                </td>
-
-                                                {{-- NGƯỜI THU --}}
-                                                <td>
-
-                                                    @if ($collectors->isNotEmpty())
-
-                                                        {{ $collectors->join(', ') }}
-
-                                                    @elseif ($successfulTransactions->isNotEmpty())
-
-                                                        <span class="f08-sub">
-                                                            Không ghi nhận người thu /
-                                                            giao dịch tự động
-                                                        </span>
-
-                                                    @else
-
-                                                        <span class="f08-sub">
-                                                            Chưa có người thu
-                                                        </span>
-
-                                                    @endif
-
-                                                </td>
-
-                                                {{-- NGÀY TẠO --}}
-                                                <td class="f08-nowrap">
-
-                                                    {{ $payable->generated_at?->format(
-                                'd/m/Y'
-                            ) ?? '—' }}
-
-                                                    <span class="f08-sub">
-                                                        {{ $payable->generated_at?->format(
-                                'H:i'
-                            ) ?? '' }}
-                                                    </span>
-
-                                                </td>
-
-                                                {{-- THAO TÁC --}}
-                                                <td>
-
-                                                    <div class="f08-row-actions">
-
-                                                        @if ($isPaid)
-
-                                                            <span class="f08-payment-done">
-                                                                ✓ Đã thu tiền
-                                                            </span>
-
-                                                        @elseif ($status === 'CANCELLED')
-
-                                                            <span class="f08-payment-disabled">
-                                                                Đã hủy
-                                                            </span>
-
-                                                        @elseif ($serviceCancelled)
-
-                                                            <span class="f08-payment-disabled">
-                                                                Dịch vụ đã hủy
-                                                            </span>
-
-                                                        @elseif ($activeQr = $payable->activeQrPayments->first())
-                                                            <a class="f08-detail-btn" href="{{ route('employee.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
-                                                        @elseif ($dateReason)
-
-                                                            <span class="f08-payment-disabled f08-payment-warning">{{ $dateReason }}</span>
-
-                                                        @elseif ($canPay && $hasCollectRoute)
-
-                                                            <a class="f08-pay-btn" href="{{ route(
-                                                                'employee.payments.collect.create',
-                                                                $collectParameters
-                                                            ) }}">Thanh toán</a>
-
-                                                        @elseif ($canPay)
-
-                                                            <span class="f08-payment-disabled f08-payment-warning"
-                                                                title="Chức năng ghi nhận thanh toán chưa sẵn sàng">
-                                                                Chưa hỗ trợ thu
-                                                            </span>
-
-                                                        @else
-
-                                                            <span class="f08-payment-disabled">
-                                                                Không thể thanh toán
-                                                            </span>
-
-                                                        @endif
-
-                                                        @if ($canPay && $payable->activeQrPayments->isEmpty() && $mayCollect && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled()))
-                                                            @include('employee.payments._cancel')
-                                                        @endif
-                                                        @if ($hasDetailRoute)
-
-                                                                                    <a class="f08-detail-btn" href="{{ route(
-                                                                'employee.payments.show',
-                                                                $detailParameters
-                                                            ) }}">
-                                                                                        Xem chi tiết →
-                                                                                    </a>
-
-                                                        @endif
-
-                                                    </div>
-
-                                                </td>
-
-                                            </tr>
-
-                        @empty
-
+                        @forelse ($patients as $patient)
                             <tr>
-
-                                <td class="f08-empty" colspan="9">
-                                    <strong>
-                                        Không tìm thấy khoản phải thu
-                                        phù hợp với điều kiện lọc.
-                                    </strong>
-
-                                    <span class="f08-sub">
-                                        Hãy thay đổi bộ lọc hoặc nhấn
-                                        "Xóa bộ lọc" để xem tất cả.
-                                    </span>
-                                </td>
-
+                                <td><strong>{{ $patient->full_name }}</strong><span class="f08-sub">{{ $patient->patient_code }}</span></td>
+                                <td>{{ $patient->charge_count }}</td>
+                                <td>{{ $patient->unpaid_count }}</td>
+                                <td class="f08-money">{{ number_format($patient->amount_due, 0, ',', '.') }} đ</td>
+                                <td>{{ $patient->latest_at ? \Illuminate\Support\Carbon::parse($patient->latest_at)->format('d/m/Y H:i') : '—' }}</td>
+                                <td><a class="f08-detail-btn" href="{{ route('employee.payments.patient', ['patient' => $patient, ...$backQuery]) }}">Xem chi tiết</a></td>
                             </tr>
-
+                        @empty
+                            <tr><td class="f08-empty" colspan="6">Không tìm thấy khoản phải thu phù hợp với điều kiện lọc.</td></tr>
                         @endforelse
-
                     </tbody>
-
                 </table>
-
             </div>
-
-            {{-- PHÂN TRANG --}}
-            <div class="f08-foot">
-
-                <span>
-                    Hiển thị
-                    {{ $payables->firstItem() ?? 0 }}
-                    –
-                    {{ $payables->lastItem() ?? 0 }}
-                    /
-                    {{ $payables->total() }}
-                    khoản
-                </span>
-
-                @if ($payables->hasPages())
-
-                    <nav class="f08-pages" aria-label="Phân trang khoản phải thu">
-
-                        @if (!$payables->onFirstPage())
-
-                            <a class="f08-page" href="{{ $payables->previousPageUrl() }}">
-                                ← Trước
-                            </a>
-
-                        @endif
-
-                        @for (
-                                    $page = max(
-                                        1,
-                                        $payables->currentPage() - 2
-                                    );
-                                    $page <= min(
-                                        $payables->lastPage(),
-                                        $payables->currentPage() + 2
-                                    );
-                                    $page++
-                                )
-
-                                <a class="f08-page {{
-                            $page === $payables->currentPage()
-                            ? 'current'
-                            : ''
-                                                            }}" @if ($page === $payables->currentPage()) aria-current="page" @endif
-                                    href="{{ $payables->url($page) }}">
-                                    {{ $page }}
-                                </a>
-
-                        @endfor
-
-                        @if ($payables->hasMorePages())
-
-                            <a class="f08-page" href="{{ $payables->nextPageUrl() }}">
-                                Sau →
-                            </a>
-
-                        @endif
-
-                    </nav>
-
-                @endif
-
-            </div>
-
+            @include('employee.payments._pagination', ['pages' => $patients, 'unit' => 'bệnh nhân'])
         </section>
-
     </div>
-
-    {{-- ĐỒNG BỘ BỘ LỌC KHI BACK/FORWARD --}}
-
-
 @endsection

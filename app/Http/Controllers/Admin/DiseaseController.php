@@ -166,7 +166,7 @@ class DiseaseController extends Controller
         $selectedDiseaseGroup = $diseaseGroups->firstWhere('id', $request->integer('disease_group_id'));
         $backUrl = $selectedDiseaseGroup
             ? route('admin.disease-groups.show', $selectedDiseaseGroup)
-            : route('admin.diseases.index');
+            : route('admin.disease-groups.index');
 
         return view(
             'admin.diseases.create',
@@ -290,7 +290,7 @@ class DiseaseController extends Controller
 
             return redirect()
                 ->route(
-                    'admin.diseases.index'
+                    'admin.disease-groups.show', $disease->disease_group_id
                 )
                 ->with(
                     'success',
@@ -308,7 +308,7 @@ class DiseaseController extends Controller
 
         return redirect()
             ->route(
-                'admin.diseases.index'
+                'admin.disease-groups.show', $disease->disease_group_id
             )
             ->with(
                 'success',

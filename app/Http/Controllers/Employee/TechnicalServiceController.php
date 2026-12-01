@@ -21,6 +21,7 @@ use App\Models\ServiceStatus;
 use App\Support\EmployeeAccess;
 use App\Support\DoctorAccess;
 use App\Support\SessionSearch;
+use App\Support\SimulatedServiceDevice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -236,7 +237,7 @@ class TechnicalServiceController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Request $request, int $item)
+    public function show(Request $request, int $item, SimulatedServiceDevice $device)
     {
         $employee = $this->executor($request);
         $title = $this->isDoctorWorkspace($request) ? 'Bác sĩ thực hiện dịch vụ' : 'Thực hiện dịch vụ';
@@ -270,8 +271,42 @@ class TechnicalServiceController extends Controller
         $resultTemplate = $availableTemplates->count() === 1 ? $availableTemplates->first() : null;
         $templateAmbiguous = $availableTemplates->count() > 1;
         $templateVersion = $resultTemplate?->versionFingerprint();
+        $simulation = config('service_devices.simulation_enabled') && $record->medicalService && $resultTemplate
+            && $this->canReceiveDeviceData($record, $employee)
+            ? $device->payload($record->medicalService, $resultTemplate) : null;
 
-        return view('employee.technical.show', compact('employee', 'title', 'routePrefix', 'record', 'supportsParameters', 'supportsDetails', 'hideUploads', 'groupCode', 'listQuery', 'backUrl', 'isDoctorWorkspace', 'resultTemplate', 'templateVersion', 'templateAmbiguous', 'serviceDate'));
+        return view('employee.technical.show', compact('employee', 'title', 'routePrefix', 'record', 'supportsParameters', 'supportsDetails', 'hideUploads', 'groupCode', 'listQuery', 'backUrl', 'isDoctorWorkspace', 'resultTemplate', 'templateVersion', 'templateAmbiguous', 'serviceDate', 'simulation'));
+    }
+
+    public function deviceData(Request $request, int $item, SimulatedServiceDevice $device)
+    {
+        abort_unless(config('service_devices.simulation_enabled'), 404);
+        $executor = $this->executor($request);
+        $record = $this->scopedItems($executor, $this->shortcutGroups($request))
+            ->with(['medicalService.serviceGroups', 'serviceStatus', 'serviceOrder.medicalVisit.status', 'serviceOrder.medicalVisit.appointment', 'result'])
+            ->findOrFail($item);
+        $record->serviceOrder?->medicalVisit?->assertServiceDataWritable();
+        abort_unless($this->canReceiveDeviceData($record, $executor), 409, 'Chỉ định không còn ở trạng thái nhận dữ liệu.');
+
+        $templates = $record->medicalService?->resultTemplatesAt(($record->started_at ?? now())->toDateString());
+        $version = $request->query('template_version');
+        abort_unless($templates?->count() === 1 && is_string($version)
+            && hash_equals($templates->first()->versionFingerprint(), $version), 409, 'Mẫu phiếu đã thay đổi. Vui lòng tải lại trang.');
+        $payload = $device->payload($record->medicalService, $templates->first());
+        abort_if($payload['template_values'] === [], 422, 'Mẫu phiếu hiện tại chưa có trường phù hợp với dữ liệu máy.');
+
+        return response()->json($payload)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function canReceiveDeviceData(ServiceOrderItem $record, Employee|Doctor $executor): bool
+    {
+        $visit = $record->serviceOrder?->medicalVisit;
+        $legacyDoctorAssignment = $executor instanceof Doctor && ! $record->performed_by_doctor_id && $record->performed_by_employee_id;
+
+        return ($this->ownsAssignment($record, $executor) || $legacyDoctorAssignment)
+            && $record->technicalStage() === 'PROCESSING'
+            && $visit && ! in_array($visit->status?->name, ['INACTIVE', 'COMPLETED'], true)
+            && ! $record->result?->hasContent() && ! $record->result?->verified_by_user_id;
     }
 
     // Chỉ tạo bản xem từ dữ liệu đã lưu trong phạm vi nhân viên được phép xem.
@@ -280,7 +315,7 @@ class TechnicalServiceController extends Controller
         $employee = $this->executor($request);
         $routePrefix = $this->routePrefix($request);
         $record = $this->scopedItems($employee, $this->shortcutGroups($request))
-            ->with(['medicalService.serviceGroups', 'serviceOrder.medicalVisit.patient', 'serviceOrder.medicalVisit.examinationRoom', 'performer', 'performerDoctor', 'result'])
+            ->with(['medicalService.serviceGroups', 'serviceOrder.medicalVisit.patient', 'serviceOrder.medicalVisit.examinationRoom', 'serviceOrder.orderedByDoctor:id,full_name', 'performer', 'performerDoctor', 'result'])
             ->findOrFail($item);
         $groups = $record->medicalService?->serviceGroups;
         abort_unless($record->result?->hasContent(), 404);
@@ -384,6 +419,7 @@ class TechnicalServiceController extends Controller
             'confirm_result' => ['accepted'],
             'result_version' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
             'template_version' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
+            'received_device_data' => ['sometimes', 'boolean'],
             'template_values' => ['sometimes', 'array', 'max:30'],
             'template_values.*' => ['sometimes'],
             'technique' => ['nullable', 'string', 'max:2000'],
@@ -496,7 +532,8 @@ class TechnicalServiceController extends Controller
                 $key = $field['key'];
                 $value = $templateValues[$key] ?? null;
                 if (($field['type'] ?? '') === 'measurements') {
-                    if (! is_array($value) || ! array_is_list($value) || count($value) > 20) {
+                    $value ??= [];
+                    if (! is_array($value) || ! array_is_list($value) || count($value) > ServiceResultTemplate::MAX_MEASUREMENT_ROWS) {
                         throw ValidationException::withMessages(['template_values.'.$key => 'Vui lòng nhập bảng kết quả đúng định dạng.']);
                     }
                     $measurements = [];
@@ -504,7 +541,9 @@ class TechnicalServiceController extends Controller
                         if (! is_array($row)) throw ValidationException::withMessages(['template_values.'.$key.'.'.$index => 'Dòng kết quả không hợp lệ.']);
                         $row = array_intersect_key($row, array_flip(['name', 'value', 'unit', 'reference', 'flag']));
                         $row = array_map(fn ($cell) => is_scalar($cell) ? trim((string) $cell) : '', $row);
-                        if (implode('', $row) === '') continue;
+                        if (blank($row['name'] ?? null) && blank($row['value'] ?? null) && blank($row['flag'] ?? null)
+                            && (blank($row['unit'] ?? null) || $row['unit'] === ($field['unit'] ?? null))
+                            && (blank($row['reference'] ?? null) || $row['reference'] === ($field['reference'] ?? null))) continue;
                         if (blank($row['name'] ?? null) || blank($row['value'] ?? null)) {
                             throw ValidationException::withMessages(['template_values.'.$key.'.'.$index => 'Mỗi dòng kết quả cần có tên và giá trị.']);
                         }
@@ -516,6 +555,13 @@ class TechnicalServiceController extends Controller
                     }
                     $normalizedTemplateValues[$key] = $measurements;
                     continue;
+                }
+                if (($field['type'] ?? '') === 'datetime-local') {
+                    validator(
+                        ['template_values' => [$key => $value]],
+                        ['template_values.'.$key => ['nullable', 'date_format:'.ServiceResultTemplate::DATE_TIME_FORMAT]],
+                        ['date_format' => $field['label'].' phải là ngày và giờ hợp lệ.'],
+                    )->validate();
                 }
                 $value = is_scalar($value) ? trim((string) $value) : '';
                 if (($field['required'] ?? false) && $value === '') {
@@ -550,6 +596,9 @@ class TechnicalServiceController extends Controller
                 'effective_from' => $template->effective_from?->toDateString(),
                 'effective_until' => $template->effective_until?->toDateString(),
             ];
+            if ($request->boolean('received_device_data')) {
+                $values['template_snapshot']['device_source'] = 'test';
+            }
             $values['template_values'] = $normalizedTemplateValues;
             if (filled($normalizedTemplateValues['conclusion'] ?? null)) {
                 $values['result_conclusion'] = $normalizedTemplateValues['conclusion'];

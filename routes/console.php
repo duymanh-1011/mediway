@@ -27,7 +27,7 @@ Artisan::command('inspire', function () {
 |--------------------------------------------------------------------------
 |
 | Chỉ hủy lịch hẹn BOOKED khi:
-| - Đã qua giờ bắt đầu lịch hẹn và thời gian chờ đã cấu hình.
+| - Đã đến giờ kết thúc ca làm việc gắn với lịch hẹn.
 | - Bệnh nhân chưa được tiếp nhận.
 | - Chưa có lượt khám liên kết.
 |

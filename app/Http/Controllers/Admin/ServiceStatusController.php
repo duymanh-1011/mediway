@@ -12,68 +12,11 @@ class ServiceStatusController extends Controller
     /**
      * Danh sách trạng thái dịch vụ.
      */
-    public function index(Request $request)
+    public function index(Request $request, StatusSettingsController $settings): \Illuminate\View\View
     {
-        $query = ServiceStatus::query();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Tìm kiếm theo tên hoặc mô tả
-        |--------------------------------------------------------------------------
-        */
-        if ($request->filled('q')) {
-            $keyword = trim($request->q);
-
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery
-                    ->where(
-                        'name',
-                        'like',
-                        '%'.$keyword.'%'
-                    )
-                    ->orWhere(
-                        'description',
-                        'like',
-                        '%'.$keyword.'%'
-                    );
-            });
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Lọc trạng thái sử dụng
-        |--------------------------------------------------------------------------
-        */
-        if ($request->filled('is_active')) {
-            $query->where(
-                'is_active',
-                $request->is_active === '1'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | process_order chỉ dùng để sắp xếp
-        |--------------------------------------------------------------------------
-        |
-        | Không cho Admin sửa process_order tại màn hình chỉnh sửa.
-        |
-        */
-        $statuses = $query
-            ->orderBy('process_order')
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString();
-
-        return view(
-            'admin.service-statuses.index',
-            compact('statuses')
-        );
+        return $settings->index($request, 'service');
     }
 
-    /**
-     * Chi tiết trạng thái dịch vụ.
-     */
     public function show(int $id)
     {
         $status = ServiceStatus::findOrFail($id);

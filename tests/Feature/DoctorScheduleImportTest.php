@@ -37,9 +37,9 @@ class DoctorScheduleImportTest extends TestCase
         $doctor = $this->sample->doctor;
         $this->get(route('admin.doctor-schedules.month.index', ['keyword' => $doctor->doctor_code]))->assertOk()
             ->assertSee($doctor->full_name)->assertSeeText('Xem lịch làm việc bác sĩ')->assertSeeText('Lọc')
-            ->assertDontSeeText('Tra cứu lịch theo ngày');
+            ->assertSeeText('Chọn tệp Excel')->assertDontSeeText('Tra cứu lịch theo ngày');
         $this->get(route('admin.doctor-schedules.month.show', [$doctor, 'month' => '2090-02']))->assertOk()
-            ->assertSee('28/02/2090')->assertSee('Chưa cấu hình')->assertSeeText('Chọn tệp Excel')->assertDontSeeText('Lịch cũ');
+            ->assertSee('28/02/2090')->assertSee('Chưa cấu hình')->assertSeeText('Phòng khám')->assertDontSeeText('Chọn tệp Excel')->assertDontSeeText('Lịch cũ');
         $this->put(route('admin.doctor-schedules.month.update', $doctor), [
             'date' => '2090-02-01', 'shift' => 'MORNING', 'state' => 'OFF',
         ])->assertSessionHasNoErrors();
@@ -171,7 +171,7 @@ class DoctorScheduleImportTest extends TestCase
         $doctor = $this->sample->doctor;
         $monthPage = route('admin.doctor-schedules.month.show', [$doctor, 'month' => '2090-02']);
         $apply = route('admin.doctor-schedules.month.import.apply', $doctor);
-        $this->get($monthPage)->assertOk()->assertSeeText('Xác nhận nhập lịch')->assertSee($apply);
+        $this->get($monthPage)->assertOk()->assertDontSeeText('Xác nhận nhập lịch')->assertDontSee($apply);
 
         $this->post($apply, [
             'month' => '2090-02',
@@ -375,6 +375,95 @@ class DoctorScheduleImportTest extends TestCase
         $this->assertFalse(DoctorSchedule::whereNotNull('shift_code')->exists());
     }
 
+    public function test_batch_template_includes_each_active_doctor_and_all_days(): void
+    {
+        $this->requiresZip();
+        $active = Doctor::where('status', 'ACTIVE')->orderBy('doctor_code')->pluck('doctor_code')->all();
+        $response = $this->get(route('admin.doctor-schedules.month.batch.template', ['month' => '2028-02']))
+            ->assertDownload('Mediway_Lich_Chung_Bac_Si_2028-02.xlsx');
+        $file = UploadedFile::fake()->createWithContent('batch.xlsx', $response->streamedContent());
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getPathname());
+        $this->assertSame($active, $book->getSheetNames());
+        foreach ($book->getAllSheets() as $sheet) {
+            $this->assertSame('Ngày', $sheet->getCell('A1')->getValue());
+            $this->assertSame(30, $sheet->getHighestDataRow());
+            $this->assertSame('01/02/2028', $sheet->getCell('A2')->getFormattedValue());
+            $this->assertSame('29/02/2028', $sheet->getCell('A30')->getFormattedValue());
+        }
+        $book->disconnectWorksheets();
+        $this->post(route('admin.doctor-schedules.month.batch.import'), ['month' => '2028-02', 'workbook' => $file])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Tất cả các ca trong tệp được giữ nguyên.');
+    }
+
+    public function test_batch_import_assigns_two_doctors_and_supports_swapping_rooms(): void
+    {
+        $this->requiresZip();
+        $first = $this->sample->doctor;
+        $second = Doctor::whereKeyNot($first->id)->where('status', 'ACTIVE')->firstOrFail();
+        $second->update(['specialty_id' => $first->specialty_id]);
+        $room = $this->sample->examinationRoom;
+        $otherRoom = $room->replicate()->fill(['room_code' => 'PK-BATCH-02', 'name' => 'Phòng lịch chung 02']);
+        $otherRoom->save();
+        $date = '2090-02-01';
+        $route = route('admin.doctor-schedules.month.batch.import');
+        $rows = [
+            $first->doctor_code => [[$date, 'LÀM', $room->room_code, 'LÀM', $otherRoom->room_code]],
+            $second->doctor_code => [[$date, 'LÀM', $otherRoom->room_code, 'GIỮ NGUYÊN', null]],
+        ];
+        $this->post($route, ['month' => '2090-02', 'workbook' => $this->multiSheetWorkbook($rows)])
+            ->assertRedirect(route('admin.doctor-schedules.month.index', ['month' => '2090-02']))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Đã nhập lịch tháng 02/2090 cho 2 bác sĩ (3 ca).');
+        $shifts = DoctorSchedule::whereDate('work_date', $date)->where('shift_code', 'MORNING')->get()->keyBy('doctor_id');
+        $this->assertSame($room->id, $shifts[$first->id]->examination_room_id);
+        $this->assertSame($otherRoom->id, $shifts[$second->id]->examination_room_id);
+        $this->assertGreaterThan(0, $shifts[$second->id]->appointmentTimeSlots()->count());
+        $this->assertSame($otherRoom->id, $first->schedules()->whereDate('work_date', $date)->where('shift_code', 'AFTERNOON')->sole()->examination_room_id);
+        $rows[$first->doctor_code][0][2] = $otherRoom->room_code;
+        $rows[$second->doctor_code][0][2] = $room->room_code;
+        $this->post($route, ['month' => '2090-02', 'workbook' => $this->multiSheetWorkbook($rows)])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($otherRoom->id, $shifts[$first->id]->fresh()->examination_room_id);
+        $this->assertSame($room->id, $shifts[$second->id]->fresh()->examination_room_id);
+        $this->get(route('admin.doctor-schedules.month.show', [$first, 'month' => '2090-02']))
+            ->assertOk()->assertSeeText($otherRoom->name);
+    }
+
+    public function test_batch_import_rolls_back_every_doctor_when_a_room_conflicts(): void
+    {
+        $this->requiresZip();
+        $first = $this->sample->doctor;
+        $second = Doctor::whereKeyNot($first->id)->where('status', 'ACTIVE')->firstOrFail();
+        $second->update(['specialty_id' => $first->specialty_id]);
+        $room = $this->sample->examinationRoom->room_code;
+        $rows = [
+            [$first->doctor_code, '2090-02-01', 'LÀM', $room, 'NGHỈ', null],
+            [$second->doctor_code, '2090-02-01', 'LÀM', $room, 'GIỮ NGUYÊN', null],
+        ];
+
+        $this->post(route('admin.doctor-schedules.month.batch.import'), [
+            'month' => '2090-02', 'workbook' => $this->workbook($rows, true, true),
+        ])->assertSessionHasErrors('workbook');
+        $this->assertFalse(DoctorSchedule::whereDate('work_date', '2090-02-01')->exists());
+    }
+
+    private function multiSheetWorkbook(array $rowsByDoctor): UploadedFile
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet();
+        foreach ($rowsByDoctor as $doctorCode => $rows) {
+            $sheet ??= $book->createSheet();
+            $sheet->setTitle($doctorCode);
+            $sheet->fromArray([['Ngày', 'Ca sáng', 'Phòng khám ca sáng', 'Ca chiều', 'Phòng khám ca chiều'], ...$rows]);
+            $sheet = null;
+        }
+        $file = UploadedFile::fake()->create('lich.xlsx');
+        (new Xlsx($book))->save($file->getPathname());
+        $book->disconnectWorksheets();
+
+        return $file;
+    }
+
     private function upload(array $rows): string
     {
         return $this->post(route('admin.doctor-schedules.month.import.preview', $this->sample->doctor), [
@@ -382,10 +471,13 @@ class DoctorScheduleImportTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect()->headers->get('Location');
     }
 
-    private function workbook(array $rows, bool $withRooms = false): UploadedFile
+    private function workbook(array $rows, bool $withRooms = false, bool $batch = false): UploadedFile
     {
         $book = new Spreadsheet;
         $headers = $withRooms ? ['Ngày', 'Ca sáng', 'Phòng khám ca sáng', 'Ca chiều', 'Phòng khám ca chiều'] : ['Ngày', 'Ca sáng', 'Ca chiều'];
+        if ($batch) {
+            array_unshift($headers, 'Mã bác sĩ');
+        }
         $book->getActiveSheet()->fromArray([$headers, ...$rows]);
         $file = UploadedFile::fake()->create('lich.xlsx');
         (new Xlsx($book))->save($file->getPathname());

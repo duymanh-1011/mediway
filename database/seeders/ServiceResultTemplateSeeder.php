@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ServiceResultTemplate;
+use App\Support\ServiceResultFormFields;
 use Illuminate\Database\Seeder;
 
 class ServiceResultTemplateSeeder extends Seeder
@@ -44,7 +45,7 @@ class ServiceResultTemplateSeeder extends Seeder
                 ['name' => $name],
                 [
                     'description' => 'Mẫu có thể điều chỉnh theo quy trình chuyên môn của cơ sở.',
-                    'fields' => $fields,
+                    'fields' => ServiceResultFormFields::expand($name, $fields),
                     'is_active' => true,
                     'effective_from' => today(),
                 ]

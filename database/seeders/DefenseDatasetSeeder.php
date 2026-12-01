@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\ServiceResultFormFields;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,12 +16,15 @@ class DefenseDatasetSeeder extends Seeder
 
     private int $inserted = 0;
 
+    private array $usedNames = [];
+
     public function run(): void
     {
         $summary = DB::transaction(function (): array {
             $before = $this->counts();
             $this->inserted = 0;
             $this->normalizeCurrentDataset();
+            $this->reserveExistingNames();
 
             $roles = DB::table('roles')->pluck('id', 'name')->all();
             foreach (['Patient', 'Doctor', 'Employee'] as $role) {
@@ -51,7 +55,6 @@ class DefenseDatasetSeeder extends Seeder
                 $this->command->line("{$table}: {$summary['before'][$table]} → {$count}");
             }
             $this->command->line('Mật khẩu chung cho các tài khoản được tạo mới: '.self::INITIAL_PASSWORD);
-            $this->command->warn('Không tạo thêm lượt khám, lịch hẹn, hàng đợi, chỉ định, đơn thuốc hoặc hóa đơn.');
         }
     }
 
@@ -358,12 +361,13 @@ class DefenseDatasetSeeder extends Seeder
                 $phone = '0989'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT);
                 $nameIndex = $seq;
                 $gender = $seq % 2 === 0 ? 'Nữ' : 'Nam';
+                $name = $this->uniquePersonName($gender === 'Nữ');
                 $userId = $this->createUser($code, $phone, $roleId);
                 $doctorId = DB::table('doctors')->insertGetId([
                     'user_id' => $userId,
                     'specialty_id' => $specialty->id,
                     'doctor_code' => $code,
-                    'full_name' => $this->personName($nameIndex, $gender === 'Nữ'),
+                    'full_name' => $name,
                     'date_of_birth' => $this->birthDate($nameIndex, 31, 64),
                     'gender' => $gender,
                     'status' => 'ACTIVE',
@@ -377,7 +381,7 @@ class DefenseDatasetSeeder extends Seeder
                     'citizen_id_number' => $this->citizenId('031', $seq),
                     'citizen_id_issue_date' => null,
                     'citizen_id_issue_place' => 'Công an thành phố Hà Nội',
-                    'email' => strtolower($code).'@mediway.test',
+                    'email' => SeededContact::email($name),
                     'hometown' => $this->hometownProvince($seq),
                     'permanent_address' => $address,
                     'current_address' => $address,
@@ -429,7 +433,7 @@ class DefenseDatasetSeeder extends Seeder
             $phone = '0979'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT);
             $nameIndex = 100 + $seq;
             $female = $seq % 2 === 0;
-            $name = $this->personName($nameIndex, $female);
+            $name = $this->uniquePersonName($female);
             $position = 'Nhân viên';
             $address = $this->personAddress($seq + 400);
             $userId = $this->createUser($code, $phone, $roleId);
@@ -449,7 +453,7 @@ class DefenseDatasetSeeder extends Seeder
                 'citizen_id_number' => $this->citizenId('048', $seq),
                 'citizen_id_issue_date' => null,
                 'citizen_id_issue_place' => 'Công an thành phố Hà Nội',
-                'email' => strtolower($code).'@mediway.test',
+                'email' => SeededContact::email($name),
                 'hometown' => $this->hometownProvince($seq + 400),
                 'permanent_address' => $address,
                 'current_address' => $address,
@@ -492,7 +496,7 @@ class DefenseDatasetSeeder extends Seeder
             $phone = '0969'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT);
             $nameIndex = 200 + $seq;
             $female = $seq % 2 === 0;
-            $name = $this->personName($nameIndex, $female);
+            $name = $this->uniquePersonName($female);
             $address = $this->personAddress($seq + 800);
             $userId = $this->createUser($code, $phone, $roleId);
             $patientId = DB::table('patients')->insertGetId([
@@ -512,7 +516,7 @@ class DefenseDatasetSeeder extends Seeder
                 'citizen_id_number' => $this->citizenId('001', $seq),
                 'citizen_id_issue_date' => null,
                 'citizen_id_issue_place' => 'Công an thành phố Hà Nội',
-                'email' => strtolower($code).'@mediway.test',
+                'email' => SeededContact::email($name),
                 'hometown' => $this->hometownProvince($seq + 800),
                 'permanent_address' => $address,
                 'current_address' => $address,
@@ -539,6 +543,15 @@ class DefenseDatasetSeeder extends Seeder
 
     private function seedServices(): void
     {
+        foreach ([
+            ['TUVAN', 'Tư vấn sức khỏe', 'Tư vấn chăm sóc sức khỏe theo nhu cầu.'],
+            ['DINHDUONG', 'Tư vấn dinh dưỡng', 'Đánh giá và tư vấn dinh dưỡng ngoại trú.'],
+        ] as $index => [$code, $label, $description]) {
+            $this->inserted += DB::table('service_groups')->insertOrIgnore([
+                'service_group_code' => $code, 'name' => $label, 'description' => $description,
+                'status' => 'ACTIVE', 'display_order' => 9 + $index, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
         $groupIds = DB::table('service_groups')->pluck('id', 'service_group_code')->all();
         $specs = $this->serviceCatalog();
         $templates = $this->resultTemplates();
@@ -554,7 +567,7 @@ class DefenseDatasetSeeder extends Seeder
             $templateIds[$key] = DB::table('service_result_templates')->insertGetId([
                 'name' => $template['name'],
                 'description' => $template['description'],
-                'fields' => json_encode($template['fields'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'fields' => json_encode(ServiceResultFormFields::expand($template['name'], $template['fields']), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'is_active' => true,
                 'effective_from' => today()->toDateString(),
                 'effective_until' => null,
@@ -638,7 +651,7 @@ class DefenseDatasetSeeder extends Seeder
     private function baseServiceTemplateMap(): array
     {
         return [
-            'DVXN001' => 'BIOCHEM',
+            'DVXN001' => 'HEMATOLOGY',
             'DVXN002' => 'BIOCHEM',
             'DVXN003' => 'BIOCHEM',
             'DVXN004' => 'URINE',
@@ -819,7 +832,7 @@ class DefenseDatasetSeeder extends Seeder
         }
     }
 
-    private function personName(int $index, bool $female): string
+    private function personName(int $index, bool $female, int $givenNameStep = 50): string
     {
         $surnames = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô'];
         $middles = $female
@@ -832,7 +845,53 @@ class DefenseDatasetSeeder extends Seeder
 
         return $surnames[$local % count($surnames)].' '
             .$middles[intdiv($local, 10) % count($middles)].' '
-            .$givenNames[intdiv($local, 100) % count($givenNames)];
+            .$givenNames[intdiv($local, $givenNameStep) % count($givenNames)];
+    }
+
+    private function reserveExistingNames(): void
+    {
+        $profiles = ['doctor' => ['BS9', 0], 'employee' => ['NV9', 100], 'patient' => ['BN9', 200]];
+        $this->usedNames = [];
+        foreach (array_keys($profiles) as $type) {
+            foreach (DB::table($type.'s')->pluck('full_name') as $name) {
+                $this->usedNames[SeededContact::email($name)] = true;
+            }
+        }
+
+        foreach ($profiles as $type => [$prefix, $offset]) {
+            $table = $type.'s';
+            $details = $type.'_details';
+            $codeColumn = $type.'_code';
+            $ownerColumn = $type.'_id';
+            $rows = DB::table($table)->join($details, "$details.$ownerColumn", '=', "$table.id")
+                ->where($codeColumn, 'like', $prefix.'%')->orderBy($codeColumn)
+                ->get(["$table.id", $codeColumn, 'full_name', 'gender', 'email']);
+            foreach ($rows as $row) {
+                $code = $row->{$codeColumn};
+                $female = $row->gender === 'Nữ';
+                $oldName = $this->personName($offset + (int) substr($code, 3), $female, 100);
+                if ($row->email !== strtolower($code).'@mediway.test' || $row->full_name !== $oldName) {
+                    continue;
+                }
+                $name = $this->uniquePersonName($female);
+                DB::table($table)->where('id', $row->id)->update(['full_name' => $name, 'updated_at' => now()]);
+                DB::table($details)->where($ownerColumn, $row->id)->update(['email' => SeededContact::email($name), 'updated_at' => now()]);
+            }
+        }
+    }
+
+    private function uniquePersonName(bool $female): string
+    {
+        for ($index = 0; $index < 500; $index++) {
+            $name = $this->personName(($index * 137) % 500, $female);
+            $email = SeededContact::email($name);
+            if (! isset($this->usedNames[$email])) {
+                $this->usedNames[$email] = true;
+                return $name;
+            }
+        }
+
+        throw new RuntimeException('Không còn tổ hợp họ tên riêng cho dữ liệu mẫu.');
     }
 
     private function birthDate(int $index, int $minimumAge, int $maximumAge): string
@@ -889,6 +948,7 @@ class DefenseDatasetSeeder extends Seeder
         ];
 
         return [
+            'HEMATOLOGY' => ['name' => 'Phiếu kết quả xét nghiệm huyết học', 'description' => 'Phiếu ghi nhận công thức máu và các chỉ số tế bào máu.', 'fields' => $labFields],
             'BIOCHEM' => ['name' => 'Phiếu kết quả xét nghiệm sinh hóa', 'description' => 'Phiếu ghi nhận các chỉ số xét nghiệm sinh hóa.', 'fields' => $labFields],
             'URINE' => ['name' => 'Phiếu kết quả tổng phân tích nước tiểu', 'description' => 'Phiếu ghi nhận kết quả tổng phân tích nước tiểu.', 'fields' => $labFields],
             'MICRO' => ['name' => 'Phiếu kết quả vi sinh và miễn dịch', 'description' => 'Phiếu ghi nhận kết quả xét nghiệm vi sinh và miễn dịch.', 'fields' => $labFields],
@@ -986,6 +1046,8 @@ class DefenseDatasetSeeder extends Seeder
             ['CSSK', 'Thay băng vết mổ ngoại trú', 150000, 'lần', 25, 'Chăm sóc và thay băng vết mổ ngoại trú.', 'CARE'],
             ['CSSK', 'Tư vấn chăm sóc sức khỏe ban đầu', 80000, 'lần', 20, 'Ghi nhận buổi tư vấn chăm sóc sức khỏe ban đầu.', 'CARE'],
             ['CSSK', 'Theo dõi dấu hiệu sinh tồn ngoại trú', 60000, 'lần', 15, 'Ghi nhận dấu hiệu sinh tồn trong lần chăm sóc ngoại trú.', 'CARE'],
+            ['TUVAN', 'Tư vấn theo dõi sức khỏe định kỳ', 80000, 'lần', 25, 'Tư vấn kế hoạch theo dõi sức khỏe ngoại trú.', 'CARE'],
+            ['DINHDUONG', 'Đánh giá tình trạng dinh dưỡng ngoại trú', 100000, 'lần', 30, 'Đánh giá tình trạng dinh dưỡng và ghi nhận nội dung tư vấn.', 'CARE'],
         ];
     }
 

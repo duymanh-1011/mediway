@@ -3047,6 +3047,12 @@ body.admin-ui .admin-info-header :is([class*="header-badge"], [class*="header-ac
 .admin-tabs { display: flex; gap: 6px; padding: 5px; background: #e8eef6; border-radius: 10px; margin-bottom: 20px; width: fit-content; }
 .admin-tabs a { padding: 10px 16px; border-radius: 7px; text-decoration: none; font-weight: 600; }
 .admin-tabs a.active { background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgb(15 23 42 / 8%); }
+.admin-status-tabs { flex-wrap: wrap; max-width: 100%; }
+#clinical-note, #diagnoses, #conclusion, #prescription, #group-diseases { scroll-margin-top: 84px; }
+@media (max-width: 600px) {
+    .stats-grid.admin-status-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .admin-status-stats .stat-card { padding: 12px; }
+}
 .admin-btn, body.admin-ui .btn { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 38px; padding: 8px 13px; border: 1px solid transparent; border-radius: 7px; font-size: var(--admin-font-body); font-weight: 600; line-height: 1.4; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
 .admin-btn:focus-visible, .btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 .admin-btn:disabled, .admin-btn[aria-disabled=true], .btn:disabled { opacity: .55; cursor: not-allowed; }
@@ -3227,8 +3233,10 @@ body.admin-ui .admin-content table :is(th, td).admin-row-number { width: 4rem; m
 .admin-filter-panel-header { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
 .admin-filter-panel-header h2 { margin: 0 0 4px; color: #0f172a; font-size: 16px; font-weight: 650; line-height: 1.5; }
 .admin-filter-panel-header p { margin: 0; color: #64748b; font-size: var(--admin-font-body); line-height: 1.6; }
-.prescription-medicine { min-width: 0; margin: 0 0 18px; padding: 18px; border: 1px solid #dbe3ed; border-radius: 8px; }
-.prescription-medicine legend { padding: 0 6px; color: #334155; font-weight: 600; }
+.prescription-medicine { min-width: 0; margin: 0 0 10px; border: 1px solid #dbe3ed; border-radius: 8px; }
+.prescription-medicine > summary { padding: 11px 16px; color: #334155; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.prescription-medicine > summary:hover { color: #1d4ed8; }
+.prescription-medicine__fields { padding: 0 16px 16px; }
 .prescription-medicine label { display: block; margin-bottom: 6px; font-weight: 600; }
 .prescription-medicine button:disabled { opacity: .55; cursor: not-allowed; }
 .admin-filter-panel { container-type: inline-size; }
@@ -3242,10 +3250,46 @@ body.admin-ui .admin-content table :is(th, td).admin-row-number { width: 4rem; m
 .admin-content form.admin-filter-form .admin-filter-actions { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding-top: 2px; align-items: center; }
 .admin-content form.admin-filter-form[data-filter-fields="1"] .admin-filter-field { flex: 1 1 240px; }
 .admin-content form.admin-filter-form[data-filter-fields="1"] .admin-filter-actions { flex: 0 0 auto; align-self: flex-end; padding-top: 0; min-height: 40px; }
+.schedule-upload-card { container-type: inline-size; }
+.admin-content form.schedule-upload-form { align-items: flex-end; gap: 12px 16px; }
+.admin-content form.schedule-upload-form .schedule-upload-month { flex: 0 1 190px; }
+.admin-content form.schedule-upload-form .schedule-upload-file { flex: 1 1 230px; }
+.admin-content form.schedule-upload-form .admin-filter-actions { flex: 0 0 auto; margin-inline-start: auto; padding: 0; }
 .schedule-upload-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.schedule-upload-picker #workbook-name { min-width: 0; overflow-wrap: anywhere; color: #475569; }
+body.admin-ui .admin-content .schedule-upload-form :is(input[type="month"], .admin-btn) { min-height: 43px; }
+.schedule-upload-picker #workbook-name { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; color: #475569; }
+.schedule-upload-status { margin: 0; }
+.schedule-upload-status:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 7px;
+    background: #eff6ff;
+    color: #1e40af;
+}
+.schedule-upload-status:not(:empty)::before {
+    content: "";
+    flex: 0 0 16px;
+    height: 16px;
+    border: 2px solid #bfdbfe;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: schedule-upload-spin .8s linear infinite;
+}
+@keyframes schedule-upload-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .schedule-upload-status:not(:empty)::before { animation: none; }
+}
+@container (max-width: 479px) {
+    .admin-content form.schedule-upload-form :is(.schedule-upload-month, .schedule-upload-file) { flex: 1 1 100%; }
+    .admin-content form.schedule-upload-form .admin-filter-actions { flex: 1 1 100%; margin-inline-start: 0; }
+}
 .schedule-month-table { table-layout: fixed; }
-.schedule-month-table th:first-child { width: 20%; }
+.schedule-month-table th:first-child { width: 18%; }
+.schedule-month-table th:nth-child(n+2) { width: 41%; }
 .admin-content .admin-table.schedule-month-table td { vertical-align: top; }
 .schedule-shift-room { display: block; margin-top: 5px; color: #475569; overflow-wrap: anywhere; }
 .schedule-hours-group { min-width: 0; margin: 0; }

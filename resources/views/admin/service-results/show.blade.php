@@ -32,8 +32,8 @@
             <span>Dịch vụ</span>
             <span aria-hidden="true">/</span>
 
-            <a href="{{ route('admin.service-results.index') }}">
-                Kết quả dịch vụ
+            <a href="{{ $order ? route('admin.service-orders.show', $order) : route('admin.service-orders.index') }}">
+                Chỉ định dịch vụ
             </a>
 
             <span aria-hidden="true">/</span>
@@ -79,22 +79,11 @@
         {{-- Back --}}
         <div class="result-top-actions">
 
-            <a href="{{ route('admin.service-results.index') }}" class="admin-btn admin-btn-secondary">
+            <a href="{{ $order ? route('admin.service-orders.show', $order) : route('admin.service-orders.index') }}" class="admin-btn admin-btn-secondary">
                 ← Quay lại
             </a>
 
             <div class="admin-actions">
-
-                @if ($order)
-
-                            <a href="{{ route(
-                        'admin.service-orders.show',
-                        $order->id
-                    ) }}" class="admin-btn admin-btn-detail">
-                                Xem phiếu chỉ định
-                            </a>
-
-                @endif
 
                 @if (!in_array($visit?->status?->name, ['COMPLETED', 'INACTIVE'], true))
                 <a href="{{ route(

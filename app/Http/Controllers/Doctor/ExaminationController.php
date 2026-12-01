@@ -73,11 +73,11 @@ class ExaminationController extends Controller
 
         $now = now('Asia/Ho_Chi_Minh');
         $date = $now->toDateString();
-
-        $assignedToday = DoctorSchedule::query()
-            ->where('doctor_id', $doctor->id)
+        $time = $now->toTimeString();
+        $todaySchedules = DoctorSchedule::query()
             ->whereDate('work_date', $date)
-            ->where('status', 'ACTIVE');
+            ->where('status', 'ACTIVE')
+            ->whereColumn('start_time', '<', 'end_time');
 
         $rooms = ExaminationRoom::query()
             ->with('specialty')
@@ -93,14 +93,12 @@ class ExaminationController extends Controller
             ->paginate(12)
             ->appends($filters);
 
-        $schedules = DoctorSchedule::whereDate('work_date', $date)->where('status', 'ACTIVE')
+        $schedules = (clone $todaySchedules)
             ->with('doctor:id,full_name')
             ->whereHas('doctor')
-            ->whereColumn('start_time', '<', 'end_time')
-            ->whereIn(
-                'examination_room_id',
-                $rooms->modelKeys()
-            )
+            ->whereIn('examination_room_id', $rooms->modelKeys())
+            ->whereTime('start_time', '<=', $time)
+            ->whereTime('end_time', '>', $time)
             ->orderBy('start_time')
             ->get()
             ->groupBy('examination_room_id');
@@ -109,13 +107,13 @@ class ExaminationController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $workHours = (clone $assignedToday)->whereNotNull('examination_room_id')
-            ->whereNotNull('start_time')->whereNotNull('end_time')
-            ->whereColumn('start_time', '<', 'end_time');
-        $workStatus = (clone $workHours)->whereTime('start_time', '<=', $now->toTimeString())
-            ->whereTime('end_time', '>', $now->toTimeString())->exists()
+        $workHours = (clone $todaySchedules)->where('doctor_id', $doctor->id)
+            ->whereNotNull('examination_room_id');
+        $assignedRoomIds = (clone $workHours)->pluck('examination_room_id')->flip();
+        $workStatus = (clone $workHours)->whereTime('start_time', '<=', $time)
+            ->whereTime('end_time', '>', $time)->exists()
             ? 'Đang hoạt động'
-            : ($workHours->exists() ? 'Ngoài giờ làm việc' : 'Không có lịch làm việc');
+            : ($assignedRoomIds->isNotEmpty() ? 'Ngoài giờ làm việc' : 'Không có lịch làm việc');
         return view(
             'doctor.examination.rooms',
             compact(
@@ -123,6 +121,7 @@ class ExaminationController extends Controller
                 'rooms',
                 'specialties',
                 'schedules',
+                'assignedRoomIds',
                 'workStatus',
                 'date',
                 'filters'

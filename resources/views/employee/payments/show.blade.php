@@ -72,11 +72,11 @@
         <div class="header-top">
 
             <a
-                href="{{ route('employee.payments.index', $backQuery) }}"
+                href="{{ route('employee.payments.patient', ['patient' => $payable->medicalVisit->patient_id, ...$backQuery]) }}"
                 class="header-back"
             >
                 <span aria-hidden="true">←</span>
-                Quay lại danh sách đã lọc
+                Quay lại các khoản của bệnh nhân
             </a>
 
             <span class="header-label">
@@ -94,29 +94,28 @@
 
     </section>
 
-    @if ($canCollect && $payable->activeQrPayments->isEmpty() && app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.collect', session('employee_workspace_mode')) && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled()))
-        @include('employee.payments._cancel')
-    @endif
-    {{-- NÚT THU TIỀN --}}
-    @if ($activeQr = $payable->activeQrPayments->first())
-        <a class="portal-btn portal-btn--primary" href="{{ route('employee.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
-    @elseif ($canCollect && ! $dateReason)
-        <div class="actions">
-            <a
-                class="portal-btn portal-btn--primary"
-                href="{{ route(
-                    'employee.payments.collect.create',
-                    array_merge(
-                        ['payable' => $payable->id],
-                        $backQuery
-                    )
-                ) }}"
-            >
-                Thanh toán
-            </a>
+    @php
+        $activeQr = $payable->activeQrPayments->first();
+        $mayCollect = app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.collect', session('employee_workspace_mode'));
+        $showPayment = $canCollect && $mayCollect && !$dateReason;
+        $showCancel = $canCollect && $mayCollect && !$activeQr
+            && (!$payable->serviceOrderItem || $payable->serviceOrderItem->canBeCancelled());
+    @endphp
 
+    @if ($activeQr || $showPayment || $showCancel)
+        <div class="actions payment-actions">
+            @if ($activeQr)
+                <a class="portal-btn portal-btn--primary" href="{{ route('employee.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
+            @elseif ($showPayment)
+                <a class="portal-btn portal-btn--primary" href="{{ route('employee.payments.collect.create', ['payable' => $payable->id, ...$backQuery]) }}">Thanh toán</a>
+            @endif
+
+            @if ($showCancel)
+                @include('employee.payments._cancel')
+            @endif
         </div>
-    @elseif ($canCollect && $dateReason && ! $errors->has('payment_date'))
+    @endif
+    @if ($canCollect && $dateReason && ! $errors->has('payment_date'))
         <p class="f08-payment-warning" role="status">{{ $dateReason }}</p>
     @elseif ($status === 'PAID')
         <p class="f08-payment-state is-success" role="status"><span aria-hidden="true">✓</span> Đã thu tiền</p>
@@ -216,8 +215,8 @@
         <div class="subsection">
             <h3>Nội dung khoản thu</h3>
             <p>{{ $payable->displayContent() }}</p>
-            @if ($latestTransaction?->qr_payment_id && $latestTransaction->transaction_result === 'SUCCESS')
-                <p><a class="receipt-btn" href="{{ route('employee.payments.qr.receipt', $latestTransaction->qr_payment_id) }}">Xem hóa đơn</a></p>
+            @if ($paidQr = $latestTransaction?->paidQrForReceipt($payable))
+                <p><a class="receipt-btn" href="{{ route('employee.payments.qr.receipt', $paidQr) }}">Xem hóa đơn</a></p>
             @elseif ($latestTransaction && $latestTransaction->transaction_result === 'SUCCESS' && $latestTransaction->payment_method === 'CASH' && $hasReceiptRoute && app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.view', session('employee_workspace_mode')))
                 <p><a class="receipt-btn" href="{{ route('employee.payments.receipt', $latestTransaction->id) }}">Xem hóa đơn</a></p>
             @endif
@@ -249,7 +248,9 @@
                             @if ($transaction->payment_content)<p><strong>Nội dung:</strong> {{ $transaction->payment_content }}</p>@endif
                             @if ($transaction->failure_reason)<p><strong>Lý do lỗi:</strong> {{ $transaction->failure_reason }}</p>@endif
                             @if ($transaction->notes)<p><strong>Ghi chú:</strong> {{ $transaction->notes }}</p>@endif
-                            @if ($transaction->transaction_result === 'SUCCESS' && $transaction->payment_method === 'CASH' && $hasReceiptRoute && app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.view', session('employee_workspace_mode')))
+                            @if ($transaction->transaction_result === 'SUCCESS'
+                                && ($transaction->payment_method === 'CASH' || $transaction->paidQrForReceipt($payable))
+                                && $hasReceiptRoute && app(\App\Support\EmployeeAccess::class)->allows(auth()->user(), 'payment.view', session('employee_workspace_mode')))
                                 <a class="receipt-btn" href="{{ route('employee.payments.receipt', $transaction->id) }}">Xem hóa đơn</a>
                             @endif
                         </article>
@@ -261,10 +262,10 @@
     {{-- QUAY LẠI --}}
     <a
         class="back"
-        href="{{ route('employee.payments.index', $backQuery) }}"
+        href="{{ route('employee.payments.patient', ['patient' => $payable->medicalVisit->patient_id, ...$backQuery]) }}"
     >
         <span aria-hidden="true">←</span>
-        Trở lại danh sách đã lọc
+        Trở lại các khoản của bệnh nhân
     </a>
 
 </div>

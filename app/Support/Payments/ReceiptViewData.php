@@ -8,6 +8,38 @@ use App\Models\QrPayment;
 /** Shared receipt data and consistency checks; caller enforces access. */
 class ReceiptViewData
 {
+    public function forTransaction(PaymentTransaction $transaction): array
+    {
+        abort_unless($transaction->transaction_result === 'SUCCESS' && $transaction->payable, 404);
+        if ($transaction->payment_method === 'QR') {
+            $payment = $transaction->paidQrForReceipt($transaction->payable);
+            abort_unless($payment, 404);
+
+            return $this->forQr($payment);
+        }
+
+        abort_unless($transaction->payment_method === 'CASH', 404);
+        $batch = $transaction->cash_payment_batch_id;
+        $document = IssuedReceipt::find($batch ? 'cash_batch' : 'transaction', $batch ?? $transaction->id, $transaction->payable->medicalVisit);
+        if ($document !== null) {
+            return ['issuedReceipt' => $document, 'receiptType' => $document['type'], 'payable' => $transaction->payable];
+        }
+
+        $data = $batch ? $this->buildForCashBatch($transaction) : $this->build($transaction);
+
+        return ['issuedReceipt' => IssuedReceipt::document($data), 'receiptType' => $data['receiptType'], 'payable' => $transaction->payable];
+    }
+
+    public function forQr(QrPayment $payment): array
+    {
+        abort_unless($payment->status === 'PAID', 404);
+        $document = IssuedReceipt::find('qr', $payment->id, $payment->medicalVisit);
+
+        $document ??= IssuedReceipt::document($this->buildForQr($payment));
+
+        return ['issuedReceipt' => $document, 'receiptType' => $document['type']];
+    }
+
     public function build(PaymentTransaction $transaction): array
     {
         abort_unless($transaction->transaction_result === 'SUCCESS' && $transaction->payment_method === 'CASH', 404);

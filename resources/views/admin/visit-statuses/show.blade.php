@@ -6,7 +6,7 @@
 @section('breadcrumb')
     <a href="{{ route('admin.dashboard') }}">Bảng điều khiển</a>
     <span aria-hidden="true">/</span>
-    <span>Cấu hình trạng thái</span>
+    <a href="{{ route('admin.status-settings.index', ['group' => 'visit']) }}">Cấu hình trạng thái</a>
     <span aria-hidden="true">/</span>
     <span>Trạng thái lượt khám</span>
     <span aria-hidden="true">/</span>
@@ -33,7 +33,7 @@
         <div class="admin-u-5786f359">
 
             <a
-                href="{{ route('admin.visit-statuses.index') }}"
+                href="{{ route('admin.status-settings.index', ['group' => 'visit']) }}"
                 class="admin-btn admin-btn-secondary"
             >← Quay lại</a>
 

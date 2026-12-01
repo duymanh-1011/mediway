@@ -177,19 +177,36 @@ class PrescriptionCreationTest extends TestCase
     {
         config(['services.cashier_qr.driver' => 'demo']);
         $visit = $this->visit();
-        $medicine = Medicine::where('status', 'ACTIVE')->where('unit', 'viên')->firstOrFail();
+        [$first, $second] = Medicine::whereIn('medicine_code', ['TH001', 'TH002'])->orderBy('medicine_code')->get()->all();
         $this->post(route('admin.visits.prescription.store', $visit), [
-            'items' => [$this->item($medicine)], 'confirm_create' => 1,
+            'items' => [$this->item($first), [...$this->item($second), 'quantity' => '5']], 'confirm_create' => 1,
         ])->assertSessionHasNoErrors();
         $prescription = $visit->fresh()->prescription;
         $this->post(route('admin.prescriptions.payable.store', $prescription), ['confirm_purchase' => 1])->assertSessionHasNoErrors();
         $fee = $prescription->fresh()->payable;
-        $this->post(route('admin.payables.payment-transactions.store', $fee), [
+        $form = route('admin.payables.payment-transactions.create', $fee);
+        $store = route('admin.payables.payment-transactions.store', $fee);
+        $data = [
             'payment_method' => 'QR', 'collected_by_employee_id' => \App\Models\Employee::where('employee_code', 'NV000004')->sole()->id,
-        ])->assertSessionHasNoErrors();
+        ];
+        $this->get($form)->assertOk()->assertSee('value="QR"', false)->assertSee('name="confirm_payment"', false);
+        $this->from($form)->post($store, $data)->assertSessionHasErrors('confirm_payment');
+        $this->assertDatabaseCount('qr_payments', 0);
+        $response = $this->post($store, [...$data, 'confirm_payment' => '1'])->assertSessionHasNoErrors();
         $qr = \App\Models\QrPayment::sole();
+        $response->assertRedirect(route('admin.payments.qr.show', $qr));
+        $this->get(route('admin.payments.qr.show', $qr))->assertOk()->assertSee('30.000');
+        $this->assertSame('UNPAID', $fee->fresh()->paymentStatus->name);
+        $this->get(route('admin.payments.qr.receipt', $qr))->assertNotFound();
+
         $this->post(route('admin.payments.qr.simulate', $qr))->assertSessionHasNoErrors();
-        $this->get(route('admin.payments.qr.receipt', $qr))->assertOk()->assertSeeText($medicine->name);
+        $this->assertSame('PAID', $fee->fresh()->paymentStatus->name);
+        $transaction = $fee->transactions()->sole();
+        $this->assertSame($qr->id, $transaction->qr_payment_id);
+        $this->assertSame('30000.00', $transaction->amount);
+        $this->get(route('admin.payments.qr.receipt', $qr))->assertOk()
+            ->assertSeeText($first->name)->assertSeeText($second->name)
+            ->assertSee('30.000')->assertSeeText('Chuyển khoản QR');
     }
 
     public function test_discrete_units_require_whole_quantities_but_doses_can_be_fractional(): void

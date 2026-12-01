@@ -15,7 +15,7 @@ class ExpireUnattendedAppointments extends Command
         {--dry-run : Chỉ liệt kê số ứng viên, không ghi dữ liệu}
         {--limit=200 : Số lịch tối đa trong một lượt}';
 
-    protected $description = 'Tự hủy lịch đã quá giờ bắt đầu và chưa được tiếp nhận.';
+    protected $description = 'Tự hủy lịch chưa được tiếp nhận khi ca làm việc của bác sĩ kết thúc.';
 
     public function handle(): int
     {
@@ -70,7 +70,7 @@ class ExpireUnattendedAppointments extends Command
             return self::FAILURE;
         }
 
-        $cutoff = now()->subMinutes((int) config('appointments_auto_cancel.grace_minutes'));
+        $cutoff = now();
 
         /*
          * Chỉ chọn ứng viên.
@@ -121,8 +121,8 @@ class ExpireUnattendedAppointments extends Command
                                 $cutoff->toDateString()
                             )
                             ->whereTime(
-                                's.start_time',
-                                '<',
+                                'ds.end_time',
+                                '<=',
                                 $cutoff->format('H:i:s')
                             );
                     });
@@ -222,14 +222,15 @@ class ExpireUnattendedAppointments extends Command
 
                     $now = now();
 
+                    $slot->setRelation('doctorSchedule', $schedule);
                     $appointment->setRelation('appointmentTimeSlot', $slot);
                     $deadline = $appointment->noShowDeadline();
-                    if (! $deadline || $now->lessThanOrEqualTo($deadline)) {
+                    if (! $deadline || $now->lessThan($deadline)) {
                         return false;
                     }
 
                     $reason =
-                        '[AUTO_NO_SHOW] Hệ thống tự động hủy vì lịch quá giờ và chưa ghi nhận tiếp nhận.';
+                        '[AUTO_NO_SHOW] Hệ thống tự động hủy vì ca làm việc kết thúc lúc '.$deadline->format('H:i').' mà lịch hẹn chưa được tiếp nhận.';
 
                     $oldValues = [
                         'appointment_status_id' =>

@@ -14,10 +14,7 @@
             </a>
 
             <span aria-hidden="true">/</span>
-            <span>Đơn thuốc</span>
-            <span aria-hidden="true">/</span>
-
-            <a href="{{ route('admin.prescriptions.index') }}">
+            <a href="{{ route('admin.visits.show', $prescription->medical_visit_id).'#prescription' }}">
                 Đơn thuốc
             </a>
 

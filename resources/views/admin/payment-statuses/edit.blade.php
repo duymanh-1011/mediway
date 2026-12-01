@@ -15,10 +15,10 @@
             </a>
 
             <span aria-hidden="true">/</span>
-            <span>Cấu hình trạng thái</span>
+            <a href="{{ route('admin.status-settings.index', ['group' => 'payment']) }}">Cấu hình trạng thái</a>
             <span aria-hidden="true">/</span>
 
-            <a href="{{ route('admin.payment-statuses.index') }}">
+            <a href="{{ route('admin.status-settings.index', ['group' => 'payment']) }}">
                 Trạng thái thanh toán
             </a>
 

@@ -91,7 +91,7 @@ class QrPaymentController extends Controller
     public function receipt(QrPayment $payment, ReceiptViewData $receipt)
     {
         return response()->view('employee.payments.receipt', [
-            ...$receipt->buildForQr($payment),
+            ...$receipt->forQr($payment),
             'receiptBackUrl' => route($this->qrRoute('show'), $payment),
             'receiptBackLabel' => 'Quay lại phiếu thanh toán',
         ])->header('Cache-Control', 'private, no-store');

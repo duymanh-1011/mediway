@@ -14,7 +14,7 @@ class QrPayment extends Model
     protected $fillable = [
         'medical_visit_id', 'created_by_employee_id', 'provider', 'order_code', 'status',
         'amount', 'provider_link_id', 'provider_reference', 'qr_payload', 'expires_at', 'paid_at',
-        'review_reference', 'review_amount', 'review_reason',
+        'review_reference', 'review_amount', 'review_reason', 'payment_content', 'notes',
     ];
 
     protected $casts = [

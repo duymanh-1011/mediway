@@ -160,14 +160,36 @@ body.employee-body .employee-profile .portal-btn{display:inline-flex;align-items
 .doctor-body .doctor-order-option:has(input:checked) { border-color: #83abed; background: #f2f7ff; }
 .doctor-body .doctor-order-option:focus-within { outline: 2px solid #245bd6; outline-offset: 2px; }
 @media (max-width: 600px) { .doctor-body .doctor-order-form__details { grid-template-columns: minmax(0, 1fr); } }
-.doctor-prescription-item { min-width: 0; margin: 0 0 16px; padding: 16px; border: 1px solid var(--portal-line); border-radius: 12px; }
-.doctor-prescription-item legend { padding: 0 6px; color: var(--portal-ink); font-weight: 700; }
-.doctor-prescription-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-.doctor-prescription-grid__wide { grid-column: 1 / -1; }
-.doctor-body .doctor-prescription-form [data-doctor-unit-price] { color: #536a84; font-size: 12px; font-weight: 400; line-height: 1.5; }
+.doctor-prescription-page { display: grid; gap: 16px; }
+.doctor-prescription-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.doctor-prescription-header h1 { margin: 0; }
+.doctor-prescription-header p { margin: 6px 0 0; color: var(--portal-muted); }
+.doctor-prescription-visit { margin: 0; }
+.doctor-prescription-visit > div { display: grid; grid-template-columns: minmax(110px, 1fr) 3fr; gap: 12px; padding: 10px 0; }
+.doctor-prescription-visit > div + div { border-top: 1px solid var(--portal-line); }
+.doctor-prescription-visit dt { color: var(--portal-muted); }
+.doctor-prescription-visit dd { margin: 0; font-weight: 600; }
+.doctor-prescription-form { margin: 0; }
+.doctor-prescription-form .form-group { min-width: 0; margin-bottom: 14px; }
+.doctor-prescription-form .form-group > label { display: block; margin-bottom: 6px; }
+.doctor-prescription-form .form-help { margin: 4px 0 0; font-size: 13px; }
+.doctor-prescription-form .form-help:empty { display: none; }
+.doctor-prescription-form .field-error { color: #a61b29; font-size: 13px; }
+.doctor-prescription-form details.prescription-medicine { min-width: 0; margin: 0 0 10px; border: 1px solid var(--portal-line); border-radius: 8px; }
+.doctor-prescription-form .prescription-medicine > summary { padding: 11px 16px; color: var(--portal-ink); font-weight: 600; overflow-wrap: anywhere; }
+.doctor-prescription-form .prescription-medicine > summary:hover { color: var(--portal-primary); }
+.doctor-prescription-form .prescription-medicine__fields { padding: 0 16px 16px; }
+.doctor-prescription-form .form-grid, .doctor-medicine-filter__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.doctor-medicine-filter { margin: 16px 0; padding: 16px; border: 1px solid var(--portal-line); border-radius: 8px; background: #f7faff; }
+.doctor-medicine-filter h3 { margin: 0 0 12px; }
+.doctor-medicine-filter__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.doctor-medicine-filter__actions p { margin: 0; font-size: 13px; }
+.doctor-prescription-form [data-remove-prescription-item] { min-height: 40px; padding: 8px 14px; border: 1px solid #efb5b5; border-radius: 8px; color: #a61b29; background: #fff; font: inherit; cursor: pointer; }
+.doctor-prescription-form [data-remove-prescription-item]:hover:not(:disabled) { background: #fff0f0; }
+.doctor-prescription-form button:disabled { opacity: .55; cursor: not-allowed; }
+.doctor-prescription-actions { justify-content: flex-end; }
 .doctor-prescription-form .doctor-prescription-confirm { display: flex; align-items: flex-start; gap: 9px; }
 .doctor-prescription-form .doctor-prescription-confirm input { width: 18px; min-height: 18px; flex: none; accent-color: var(--portal-primary); }
-.doctor-prescription-form .doctor-prescription-error { margin: 0; color: #a61b29; font-size: 0.875rem; }
 .doctor-body .doctor-conclusion-form h3 { margin: 4px 0; color: #1a3152; font-size: 16px; }
 .doctor-body .doctor-conclusion-error { margin: 6px 0 0; color: #a61b29; font-size: 13px; }
 .doctor-body .doctor-follow-up { min-width: 0; margin: 0; padding: 16px; border: 1px solid #dce7f4; border-radius: 12px; background: #f8faff; }
@@ -266,7 +288,9 @@ body.employee-body .employee-profile .portal-btn{display:inline-flex;align-items
     .doctor-body .doctor-prescription-overview .portal-btn { width: 100%; }
     .doctor-body .doctor-visit .portal-btn { max-width: 100%; white-space: normal; text-align: center; }
 }
-@media (max-width: 600px) { .doctor-prescription-grid { grid-template-columns: minmax(0, 1fr); } .doctor-prescription-grid__wide { grid-column: auto; } }
+@media (max-width: 600px) {
+    .doctor-prescription-form .form-grid, .doctor-medicine-filter__fields { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 480px) { .doctor-order-form .doctor-order-option { grid-template-columns: auto minmax(0, 1fr); } .doctor-order-option > span:last-child { grid-column: 2; } }
 .tech-form .tech-result-confirmation { display: flex; align-items: flex-start; gap: 8px; }
 .tech-form .tech-result-confirmation input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 3px 0 0; padding: 0; accent-color: var(--portal-primary); }
@@ -364,6 +388,22 @@ body.employee-body .employee-profile .portal-btn{display:inline-flex;align-items
 .tech-detail-page .tech-order-notes p{margin:0;overflow-wrap:anywhere;color:#52647d}
 .tech-order-notes strong{display:inline-block;margin-right:8px;color:#2e4260}
 .tech-entry-panel>p{max-width:68ch;line-height:1.6}
+.tech-entry-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px 16px}
+.tech-entry-heading p{margin:4px 0 0}
+.tech-entry-heading .portal-btn{justify-self:end;white-space:normal;text-align:center}
+.tech-device-notice{margin:8px 0 0;color:var(--portal-muted);font-size:13px}
+.tech-template-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tech-field-instructions{margin:0;color:var(--portal-muted);font-size:13px}
+.tech-template-field--wide,.tech-template-fields>fieldset:last-child:nth-child(odd){grid-column:1/-1}
+.tech-add-measurement{margin-top:12px}
+@media(max-width:650px){.tech-template-fields{grid-template-columns:minmax(0,1fr)}}
+.tech-device-status{margin:0}
+.tech-device-status:not(:empty){display:flex;align-items:center;gap:9px;margin-top:10px;padding:9px 12px;border:1px solid #cbdffa;border-radius:8px;background:#eff6ff;color:#1e40af}
+.tech-device-status.is-loading::before{content:"";flex:0 0 14px;height:14px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:tech-device-spin .8s linear infinite}
+.tech-device-status.is-error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+@keyframes tech-device-spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){.tech-entry-heading{grid-template-columns:1fr}.tech-entry-heading .portal-btn{justify-self:start}}
+@media(prefers-reduced-motion:reduce){.tech-device-status.is-loading::before{animation:none}}
 .tech-detail-page .tech-form{gap:20px;margin-top:22px}
 .tech-detail-page .tech-entry-fields{margin-top:14px}
 .tech-detail-page .tech-form .tech-entry-fields>label + label{margin-top:14px}
@@ -720,19 +760,24 @@ body.workspace-select-page { background: #f2f6fc; }
 
 @media (max-width: 640px) {
     .employee-header__inner:has(.employee-workspace-switch) {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px;
         padding-block: 10px;
     }
     .employee-header__right:has(.employee-workspace-switch) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-        align-items: stretch;
-        width: 100%;
+        display: contents;
     }
     .employee-header__right:has(.employee-workspace-switch) .employee-account {
-        min-width: 0;
-        max-width: none;
+        justify-self: end;
+        max-width: 100%;
     }
-    .employee-workspace-switch > .portal-btn { width: 100%; height: 100%; min-height: 42px; padding: 6px; font-size: 11px; white-space: normal; }
+    .employee-header__right:has(.employee-workspace-switch) .employee-account__text :is(small, strong) {
+        overflow: visible;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+    .employee-header__right:has(.employee-workspace-switch) > form { justify-self: end; }
+    .employee-workspace-switch > .portal-btn { min-height: 42px; padding: 6px 10px; font-size: 12px; white-space: normal; }
 }
 #doctor-service-list { max-height: min(52vh, 32rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .35rem; border: 1px solid #d7dfe9; border-radius: .75rem; }

@@ -160,6 +160,7 @@ class AppointmentReceptionRulesTest extends TestCase
 
     public function test_late_check_in_is_allowed_before_doctor_shift_ends(): void
     {
+        config(['appointments_auto_cancel.enabled' => true]);
         $appointment = $this->book($this->slot());
         $this->travelTo(today()->setTime(10, 59, 59));
         $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasNoErrors();

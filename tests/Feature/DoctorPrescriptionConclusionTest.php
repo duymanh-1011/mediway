@@ -52,7 +52,12 @@ class DoctorPrescriptionConclusionTest extends TestCase
     public function test_doctor_creates_prescription_for_own_visit_and_patient_can_see_it(): void
     {
         $visit = $this->visit();
-        $this->get(route('doctor.visits.prescriptions.create', $visit))->assertOk()->assertSee('Thêm thuốc');
+        $page = $this->get(route('doctor.visits.prescriptions.create', $visit))->assertOk()
+            ->assertSeeText('Thêm thuốc')->assertSeeText('Thông tin lượt khám')->assertSeeText('Bộ lọc thuốc')
+            ->assertSeeText('Giảm đau')->assertSeeText('Chống viêm')->assertSeeText('Kháng sinh');
+        $lookup = $page->viewData('medicineLookup');
+        $this->assertSame(['pain', 'fever'], $lookup[Medicine::where('medicine_code', 'TH001')->sole()->id]['groups']);
+        $this->assertSame(['antibiotic'], $lookup[Medicine::where('medicine_code', 'TH002')->sole()->id]['groups']);
         $this->prescription($visit);
         $prescription = $visit->fresh()->prescription;
         $this->assertNotNull($prescription);
@@ -92,8 +97,17 @@ class DoctorPrescriptionConclusionTest extends TestCase
             ->assertSee('href="'.route('doctor.visits.show', $visit).'"', false)
             ->assertDontSee(route('patient.prescriptions.document', $prescription));
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $completed = MedicalVisit::where('visit_code', 'LK000001')->sole();
+        $this->get(route('doctor.visits.prescriptions.print', $completed))
+            ->assertOk()->assertSee($completed->prescription->prescription_code);
+
         $other = MedicalVisit::where('visit_code', 'LK000002')->firstOrFail();
-        $this->get(route('doctor.visits.prescriptions.print', $other))->assertOk();
+        $this->get(route('doctor.visits.prescriptions.print', $other))->assertNotFound();
+        $this->flushSession();
+        $this->actingAsDoctorWorkspace($other->doctor->user)
+            ->get(route('doctor.visits.prescriptions.print', $other))
+            ->assertOk()->assertSee($other->prescription->prescription_code);
         $this->flushSession()->actingAs(User::where('business_code', 'BN000001')->firstOrFail())
             ->get(route('doctor.visits.prescriptions.print', $visit))->assertForbidden();
     }
@@ -265,9 +279,9 @@ class DoctorPrescriptionConclusionTest extends TestCase
         $errors = (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag([
             'confirm_create' => 'Vui lòng xác nhận thông tin trước khi lưu đơn thuốc.',
         ]));
-        $this->view('doctor.visits.prescription-create', [
-            'doctor' => $visit->doctor, 'record' => $visit, 'medicines' => Medicine::where('status', 'ACTIVE')->get(), 'errors' => $errors,
-        ])->assertSee('id="prescription-confirm-error"', false)
+        $page = $this->get(route('doctor.visits.prescriptions.create', $visit))->assertOk();
+        $this->view('doctor.visits.prescription-create', [...$page->original->getData(), 'errors' => $errors])
+            ->assertSee('id="prescription-confirm-error"', false)
             ->assertSee('Vui lòng xác nhận thông tin trước khi lưu đơn thuốc.');
     }
 

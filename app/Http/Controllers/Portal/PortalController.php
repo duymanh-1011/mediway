@@ -79,10 +79,11 @@ class PortalController extends Controller
             ])->values()->all());
         }
 
-        $inbox->whereNull('deleted_at')->orderByDesc('occurred_at')->orderByDesc('id');
+        $inbox->whereNull('deleted_at');
         if ($request->expectsJson()) {
             $inbox->whereNull('read_at');
-            $unread = (clone $inbox)->limit(50)->get(['event_key as key', 'title', 'category']);
+            $unread = (clone $inbox)->orderByDesc('occurred_at')->orderByDesc('id')
+                ->limit(50)->get(['event_key as key', 'title', 'category']);
             $calls = $events->filter(fn ($event) => isset($event['call']));
             $callKeys = (clone $inbox)->whereIn('event_key', $calls->pluck('key'))->pluck('event_key')->flip();
             $call = $calls->first(fn ($event) => $callKeys->has($event['key']));
@@ -92,6 +93,8 @@ class PortalController extends Controller
             ])->header('Cache-Control', 'private, no-store');
         }
         $items = $inbox->when($category !== 'tat-ca', fn ($q) => $q->where('category', $categories[$category]))
+            ->orderByRaw('CASE WHEN read_at IS NULL THEN 0 ELSE 1 END')
+            ->orderByDesc('occurred_at')->orderByDesc('id')
             ->paginate(50)->withQueryString();
 
         return response()->view('portal.notifications', compact('categories', 'category', 'items'))

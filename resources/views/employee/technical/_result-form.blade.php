@@ -6,32 +6,56 @@
     @else
         @php
             $resultFormHasErrors = $errors->any();
+            $conclusionField = collect(['conclusion', 'interpretation', 'comment'])
+                ->first(fn ($key) => collect($resultTemplate->fields)->contains('key', $key));
         @endphp
         <div class="tech-actions">
             <button type="button" class="portal-btn portal-btn--primary" data-open-result-form aria-expanded="{{ $resultFormHasErrors ? 'true' : 'false' }}" aria-controls="service-result-entry">+ Thêm phiếu kết quả</button>
         </div>
         <section id="service-result-entry" class="tech-panel tech-detail-panel tech-entry-panel" @unless ($resultFormHasErrors) hidden @endunless>
-            <h2>Thêm phiếu kết quả</h2>
-            <p>Mẫu áp dụng: <strong>{{ $resultTemplate->name }}</strong>. Nhập kết quả theo các trường được cấu hình cho dịch vụ này.</p>
+            <div class="tech-entry-heading">
+                <div>
+                    <h2>Thêm phiếu kết quả</h2>
+                    <p>Mẫu áp dụng: <strong>{{ $resultTemplate->name }}</strong></p>
+                </div>
+                @if (! empty($simulation['template_values']))
+                    <button type="button" class="portal-btn portal-btn--secondary" data-device-receive
+                        data-device-name="{{ $simulation['device'] }}"
+                        data-device-url="{{ route($routePrefix.'.device-data', ['item' => $record->id, 'template_version' => $templateVersion]) }}"
+                        aria-describedby="device-notice">
+                        Nhận dữ liệu từ máy
+                    </button>
+                @endif
+            </div>
+            @if (! empty($simulation['template_values']))
+                <p class="tech-device-notice" id="device-notice">{{ $simulation['device'] }} · Dữ liệu thử</p>
+                <div role="status" aria-live="polite"><p class="tech-device-status" data-device-status></p></div>
+            @endif
             <form method="post" enctype="multipart/form-data" action="{{ route($routePrefix.'.save', $detailQuery) }}" class="tech-form">
                 @csrf
                 <input type="hidden" name="result_version" value="{{ is_string($submittedVersion) ? $submittedVersion : $currentVersion }}">
                 <input type="hidden" name="template_version" value="{{ $templateVersion }}">
+                <input type="hidden" name="received_device_data" value="{{ old('received_device_data', '0') }}">
+                <p class="tech-field-instructions">Trường có dấu <strong>*</strong> là bắt buộc. Các trường khác có thể để trống khi chưa có thông tin.</p>
+                <div class="tech-template-fields">
                 @foreach ($resultTemplate->fields as $field)
                     @php
                         $fieldKey = $field['key'];
                         $fieldValue = old('template_values.'.$fieldKey, $result?->template_values[$fieldKey] ?? '');
-                        $isConclusionField = in_array($fieldKey, ['conclusion', 'interpretation', 'comment'], true);
+                        $required = $field['required'] || $fieldKey === $conclusionField;
+                        $hint = in_array($field['type'], ['text', 'datetime-local'], true)
+                            ? \App\Support\ServiceResultFormFields::inputHint($fieldKey)
+                            : null;
                     @endphp
-                    <fieldset class="tech-parameter-editor">
-                        <legend>{{ $field['label'] }} @if ($field['required'])<span aria-label="bắt buộc">*</span>@endif</legend>
+                    <fieldset class="tech-parameter-editor {{ in_array($field['type'], ['textarea', 'measurements'], true) ? 'tech-template-field--wide' : '' }}">
+                        <legend id="result-field-{{ $fieldKey }}">{{ $field['label'] }} @if ($required)<span aria-label="bắt buộc">*</span>@endif</legend>
                         @if (($field['type'] ?? '') === 'measurements')
                             <p>Ghi từng chỉ số; khoảng tham chiếu và đánh giá chỉ nhập khi có thông tin được chỉ định.</p>
-                            <div class="tech-result-table-wrap tech-template-measurements" role="region" aria-label="Bảng {{ $field['label'] }}" tabindex="0">
+                            <div class="tech-result-table-wrap tech-template-measurements" data-measurement-field="{{ $fieldKey }}" data-measurement-limit="{{ \App\Models\ServiceResultTemplate::MAX_MEASUREMENT_ROWS }}" data-default-unit="{{ $field['unit'] ?? '' }}" data-default-reference="{{ $field['reference'] ?? '' }}" role="region" aria-label="Bảng {{ $field['label'] }}" tabindex="0">
                                 <table class="tech-result-table">
                                     <thead><tr><th>Chỉ số</th><th>Kết quả</th><th>Đơn vị</th><th>Khoảng tham chiếu</th><th>Đánh giá</th></tr></thead>
                                     <tbody>
-                                    @for ($rowIndex = 0; $rowIndex < 8; $rowIndex++)
+                                    @for ($rowIndex = 0; $rowIndex < max(1, is_array($fieldValue) ? count($fieldValue) : 0); $rowIndex++)
                                         @php($rowValue = is_array($fieldValue) ? ($fieldValue[$rowIndex] ?? []) : [])
                                         <tr>
                                             <td><input aria-label="Tên chỉ số {{ $rowIndex + 1 }}" name="template_values[{{ $fieldKey }}][{{ $rowIndex }}][name]" maxlength="120" value="{{ $rowValue['name'] ?? '' }}"></td>
@@ -44,14 +68,22 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <button type="button" class="portal-btn portal-btn--secondary tech-add-measurement" data-add-measurement>Thêm chỉ số</button>
+                            @foreach ($errors->get('template_values.'.$fieldKey.'.*') as $messages)
+                                <p class="field-error">{{ $messages[0] }}</p>
+                            @endforeach
                         @elseif (($field['type'] ?? '') === 'textarea')
-                            <label>{{ $field['label'] }}
-                                <textarea name="template_values[{{ $fieldKey }}]" rows="5" maxlength="10000" @required($field['required'] || $isConclusionField)>{{ is_string($fieldValue) ? $fieldValue : '' }}</textarea>
-                            </label>
+                            <textarea aria-labelledby="result-field-{{ $fieldKey }}" name="template_values[{{ $fieldKey }}]" rows="3" maxlength="10000" @required($required)>{{ is_string($fieldValue) ? $fieldValue : '' }}</textarea>
                         @else
-                            <label>{{ $field['label'] }}
-                                <input type="{{ ($field['type'] ?? '') === 'number' ? 'number' : 'text' }}" name="template_values[{{ $fieldKey }}]" value="{{ is_scalar($fieldValue) ? $fieldValue : '' }}" maxlength="10000" @if (($field['type'] ?? '') === 'number') step="any" @endif @required($field['required'] || $isConclusionField)>
-                            </label>
+                            <input aria-labelledby="result-field-{{ $fieldKey }}"
+                                @if ($hint) aria-describedby="result-hint-{{ $fieldKey }}" @endif
+                                @if (filled($hint[0] ?? null)) placeholder="{{ $hint[0] }}" @endif
+                                type="{{ in_array($field['type'], ['number', 'datetime-local'], true) ? $field['type'] : 'text' }}"
+                                name="template_values[{{ $fieldKey }}]" value="{{ is_scalar($fieldValue) ? $fieldValue : '' }}"
+                                maxlength="10000" @if (($field['type'] ?? '') === 'number') step="any" @endif @required($required)>
+                            @if ($hint)
+                                <small id="result-hint-{{ $fieldKey }}">{{ $hint[1] }}</small>
+                            @endif
                             @if (filled($field['unit'] ?? null) || filled($field['reference'] ?? null))
                                 <small>{{ collect([$field['unit'] ?? null, $field['reference'] ?? null])->filter()->join(' · ') }}</small>
                             @endif
@@ -59,12 +91,11 @@
                         @error('template_values.'.$fieldKey)<p class="field-error">{{ $message }}</p>@enderror
                     </fieldset>
                 @endforeach
-                @unless (collect($resultTemplate->fields)->contains(fn ($field) => in_array($field['key'] ?? null, ['conclusion', 'interpretation', 'comment'], true)))
+                </div>
+                @unless ($conclusionField)
                     <fieldset class="tech-parameter-editor">
-                        <legend>Kết luận <span aria-label="bắt buộc">*</span></legend>
-                        <label>Kết luận dịch vụ
-                            <textarea name="result_conclusion" rows="5" maxlength="10000" required>{{ old('result_conclusion', $result?->result_conclusion ?? '') }}</textarea>
-                        </label>
+                        <legend id="result-conclusion-label">Kết luận dịch vụ <span aria-label="bắt buộc">*</span></legend>
+                        <textarea aria-labelledby="result-conclusion-label" name="result_conclusion" rows="3" maxlength="10000" required>{{ old('result_conclusion', $result?->result_conclusion ?? '') }}</textarea>
                         @error('result_conclusion')<p class="field-error">{{ $message }}</p>@enderror
                     </fieldset>
                 @endunless

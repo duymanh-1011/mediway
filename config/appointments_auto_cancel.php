@@ -5,15 +5,4 @@ return [
         env('APPOINTMENTS_AUTO_CANCEL_ENABLED', true),
         FILTER_VALIDATE_BOOLEAN
     ),
-
-    'grace_minutes' => max(
-        0,
-        min(
-            1440,
-            (int) env(
-                'APPOINTMENTS_NO_SHOW_GRACE_MINUTES',
-                15
-            )
-        )
-    ),
 ];

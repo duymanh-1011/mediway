@@ -48,7 +48,14 @@
                         <div class="form-grid">
                             <div class="form-group"><label class="form-label">Mã trường <span class="required">*</span></label><input class="form-control" name="fields[{{ $i }}][key]" value="{{ $field['key'] ?? '' }}" maxlength="40" pattern="[A-Za-z0-9_-]+" required placeholder="vd: findings"></div>
                             <div class="form-group"><label class="form-label">Nhãn hiển thị <span class="required">*</span></label><input class="form-control" name="fields[{{ $i }}][label]" value="{{ $field['label'] ?? '' }}" maxlength="120" required placeholder="vd: Mô tả kết quả"></div>
-                            <div class="form-group"><label class="form-label">Kiểu dữ liệu</label><select class="form-control" name="fields[{{ $i }}][type]"><option value="text" @selected(($field['type'] ?? '') === 'text')>Một dòng</option><option value="textarea" @selected(($field['type'] ?? '') === 'textarea')>Nhiều dòng</option><option value="number" @selected(($field['type'] ?? '') === 'number')>Số</option><option value="measurements" @selected(($field['type'] ?? '') === 'measurements')>Bảng chỉ số</option></select></div>
+                            <div class="form-group">
+                                <label class="form-label">Kiểu dữ liệu</label>
+                                <select class="form-control" name="fields[{{ $i }}][type]">
+                                    @foreach (\App\Models\ServiceResultTemplate::FIELD_TYPES as $type => $label)
+                                        <option value="{{ $type }}" @selected(($field['type'] ?? '') === $type)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="form-group"><label class="form-label">Đơn vị mặc định</label><input class="form-control" name="fields[{{ $i }}][unit]" value="{{ $field['unit'] ?? '' }}" maxlength="40" placeholder="vd: mmol/L"></div>
                             <div class="form-group"><label class="form-label">Khoảng tham chiếu gợi ý</label><input class="form-control" name="fields[{{ $i }}][reference]" value="{{ $field['reference'] ?? '' }}" maxlength="120" placeholder="Chỉ nhập nếu đã được xác nhận"></div>
                             <div class="form-group"><label class="form-label">Bắt buộc</label><input type="hidden" name="fields[{{ $i }}][required]" value="0"><label><input type="checkbox" name="fields[{{ $i }}][required]" value="1" @checked($field['required'] ?? false)> Yêu cầu nhập trường này</label></div>
@@ -64,7 +71,14 @@
                 <div class="card result-template-field" data-template-field><div class="form-grid">
                     <div class="form-group"><label class="form-label">Mã trường <span class="required">*</span></label><input class="form-control" data-name="key" maxlength="40" pattern="[A-Za-z0-9_-]+" required placeholder="vd: findings"></div>
                     <div class="form-group"><label class="form-label">Nhãn hiển thị <span class="required">*</span></label><input class="form-control" data-name="label" maxlength="120" required></div>
-                    <div class="form-group"><label class="form-label">Kiểu dữ liệu</label><select class="form-control" data-name="type"><option value="text">Một dòng</option><option value="textarea">Nhiều dòng</option><option value="number">Số</option><option value="measurements">Bảng chỉ số</option></select></div>
+                    <div class="form-group">
+                        <label class="form-label">Kiểu dữ liệu</label>
+                        <select class="form-control" data-name="type">
+                            @foreach (\App\Models\ServiceResultTemplate::FIELD_TYPES as $type => $label)
+                                <option value="{{ $type }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="form-group"><label class="form-label">Đơn vị mặc định</label><input class="form-control" data-name="unit" maxlength="40"></div>
                     <div class="form-group"><label class="form-label">Khoảng tham chiếu gợi ý</label><input class="form-control" data-name="reference" maxlength="120"></div>
                     <div class="form-group"><label class="form-label">Bắt buộc</label><input type="hidden" data-name="required" value="0"><label><input type="checkbox" data-name="required" value="1" checked> Yêu cầu nhập trường này</label></div>

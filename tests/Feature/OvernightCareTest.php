@@ -85,7 +85,8 @@ class OvernightCareTest extends TestCase
         $this->actingAs(User::where('business_code', 'QT000001')->sole())
             ->get(route('admin.payables.payment-transactions.create', $fee))->assertOk()->assertSeeText('Chuyển khoản QR');
         $this->post(route('admin.payables.payment-transactions.store', $fee), [
-            'payment_method' => 'QR', 'collected_by_employee_id' => $cashier->employee->id,
+            'payment_method' => 'QR', 'collected_by_employee_id' => $cashier->employee->id, 'confirm_payment' => 1,
+            'payment_content' => 'Thu phí dịch vụ', 'notes' => 'Ghi chú tại quầy',
         ])->assertSessionHasNoErrors()->assertRedirect();
         $qr = QrPayment::sole();
         $this->get(route('admin.payments.qr.show', $qr))->assertOk()->assertSee(route('admin.payments.qr.status', $qr));
@@ -94,6 +95,7 @@ class OvernightCareTest extends TestCase
         $this->post(route('admin.payments.qr.simulate', $qr))->assertSessionHasNoErrors();
         $this->get(route('admin.payments.qr.receipt', $qr))->assertOk();
         $this->assertSame('PAID', $fee->fresh()->paymentStatus->name);
+        $this->assertDatabaseHas('payment_transactions', ['qr_payment_id' => $qr->id, 'payment_content' => 'Thu phí dịch vụ', 'notes' => 'Ghi chú tại quầy']);
         $this->actingAsEmployeeWorkspace($cashier, 'cashier')->get(route('employee.payments.qr.receipt', $qr))->assertOk();
         $receipt = route('patient.results.receipt', [$fee->medical_visit_id, $fee->transactions()->sole()->id]);
         $this->actingAs($fee->medicalVisit->patient->user)->get($receipt)->assertOk();
@@ -105,7 +107,9 @@ class OvernightCareTest extends TestCase
         $this->actingAsEmployeeWorkspace(User::where('business_code', 'NV000004')->sole(), 'cashier');
         $first = $this->fee('PT000011');
         $second = $this->fee('PT000012');
-        $this->get(route('employee.payments.index'))->assertOk()->assertSee(route('employee.payments.cancel', $first));
+        $this->get(route('employee.payments.index'))->assertOk()->assertDontSee(route('employee.payments.cancel', $first));
+        $this->get(route('employee.payments.patient', $first->medicalVisit->patient))->assertOk()->assertDontSee(route('employee.payments.cancel', $first));
+        $this->get(route('employee.payments.show', $first))->assertOk()->assertSee(route('employee.payments.cancel', $first));
         $this->patch(route('employee.payments.cancel', $first), ['confirm_cancel' => 1, 'cancel_reason' => 'Bệnh nhân đề nghị hủy'])
             ->assertSessionHasNoErrors();
         $this->assertSame('CANCELLED', $first->fresh()->paymentStatus->name);

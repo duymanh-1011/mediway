@@ -11,7 +11,7 @@
     <span aria-hidden="true">/</span>
     <span>Danh mục</span>
     <span aria-hidden="true">/</span>
-    <span>Dịch vụ y tế</span>
+    <a href="{{ route('admin.service-groups.index') }}">Nhóm dịch vụ y tế</a>
     <span aria-hidden="true">/</span>
     <span>@include('admin.layouts.partials.record-code', ['code' => $medicalService->service_code])</span>
     <span aria-hidden="true">/</span>
@@ -35,10 +35,7 @@
         </div>
 
         <a
-            href="{{ route(
-                'admin.medical-services.show',
-                $medicalService
-            ) }}"
+            href="{{ route('admin.medical-services.show', [$medicalService, ...$groupContext]) }}"
             class="admin-btn admin-btn-secondary"
         >
             ← Quay lại
@@ -48,10 +45,7 @@
 
     <form novalidate
         method="POST"
-        action="{{ route(
-            'admin.medical-services.update',
-            $medicalService
-        ) }}"
+        action="{{ route('admin.medical-services.update', [$medicalService, ...$groupContext]) }}"
     >
 
         @csrf
@@ -66,10 +60,7 @@
             <div class="form-actions">
 
                 <a
-                    href="{{ route(
-                        'admin.medical-services.show',
-                        $medicalService
-                    ) }}"
+                    href="{{ route('admin.medical-services.show', [$medicalService, ...$groupContext]) }}"
                     class="admin-btn admin-btn-secondary"
                 >Hủy</a>
 

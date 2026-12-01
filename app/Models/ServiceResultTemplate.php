@@ -7,6 +7,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ServiceResultTemplate extends Model
 {
+    public const MAX_MEASUREMENT_ROWS = 60;
+
+    public const DATE_TIME_FORMAT = 'Y-m-d\TH:i';
+
+    public const FIELD_TYPES = [
+        'text' => 'Một dòng',
+        'textarea' => 'Nhiều dòng',
+        'number' => 'Số',
+        'datetime-local' => 'Ngày và giờ',
+        'measurements' => 'Bảng chỉ số',
+    ];
+
     protected $fillable = ['name', 'description', 'fields', 'is_active', 'effective_from', 'effective_until'];
 
     protected $casts = [

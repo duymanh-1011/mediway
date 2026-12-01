@@ -36,7 +36,7 @@ class DoctorScheduleRoomSpecialtyTest extends TestCase
         $data = $this->data();
         $wrong = ExaminationRoom::where('room_code', 'PKTM01')->firstOrFail();
         $route = route('admin.doctor-schedules.month.update', $data['doctor_id']);
-        $shift = ['date' => $data['work_date'], 'shift' => 'MORNING', 'state' => 'WORKING', 'specialty_id' => $data['specialty_id']];
+        $shift = ['date' => $data['work_date'], 'shift' => 'MORNING', 'state' => 'WORKING'];
         $this->put($route, [...$shift, 'room_id' => $wrong->id])->assertSessionHasErrors('examination_room_id');
         $wrong->update(['specialty_id' => null]);
         $this->put($route, [...$shift, 'room_id' => $wrong->id])->assertSessionHasErrors('examination_room_id');
@@ -46,7 +46,7 @@ class DoctorScheduleRoomSpecialtyTest extends TestCase
             'work_date' => $schedule->work_date->toDateString(), 'examination_room_id' => $wrong->id])->assertSessionHasErrors('examination_room_id');
         $this->assertSame($data['examination_room_id'], $schedule->fresh()->examination_room_id);
         $this->get(route('admin.doctor-schedules.month.show', [$data['doctor_id'], 'month' => substr($data['work_date'], 0, 7)]))
-            ->assertOk()->assertSee('data-month-room', false)->assertSee('data-specialty="'.$data['specialty_id'].'"', false);
+            ->assertOk()->assertSee('data-month-room', false)->assertDontSee('name="specialty_id"', false);
     }
 
     public function test_cannot_reassign_room_with_future_active_schedule_from_other_specialty(): void

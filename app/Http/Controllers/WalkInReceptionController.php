@@ -44,12 +44,16 @@ class WalkInReceptionController extends Controller
             $roomVisitCounts = $roomIds->isEmpty()
                 ? collect()
                 : MedicalVisit::query()
-                    ->selectRaw('examination_room_id, COUNT(*) as aggregate')
+                    ->select('id', 'examination_room_id', 'visit_status_id')
                     ->whereIn('examination_room_id', $roomIds)
                     ->whereDate('checked_in_at', today())
-                    ->whereHas('status', fn ($q) => $q->whereIn('name', ['WAITING', 'IN_EXAMINATION', 'WAITING_FOR_SERVICE', 'RETURNING']))
+                    ->whereNull('examination_ended_at')
+                    ->whereHas('status', fn ($q) => $q->whereIn('name', MedicalVisit::OPEN_STATES))
+                    ->with('status:id,name')
+                    ->withServiceProgress()
+                    ->get()
                     ->groupBy('examination_room_id')
-                    ->pluck('aggregate', 'examination_room_id');
+                    ->map(fn ($visits) => $visits->countBy(fn (MedicalVisit $visit) => $visit->displayStatus()));
             $activation = $request->session()->pull($matchesKey.'_activation');
 
             return response()->view('reception.walk-in', compact('isAdmin', 'employee', 'patients', 'schedules', 'roomVisitCounts', 'searched', 'activation'))

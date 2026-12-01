@@ -46,7 +46,7 @@ class DatabaseSeeder extends Seeder
 
         // The populated defense dataset is intended for local environments only.
         if ($includeExtraAccounts && app()->environment('local')) {
-            $this->call(DefenseDatasetSeeder::class);
+            $this->call([DefenseDatasetSeeder::class, DefenseWorkflowSeeder::class]);
         }
     }
 }

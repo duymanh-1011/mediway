@@ -11,72 +11,9 @@ use Illuminate\View\View;
 
 class VisitStatusController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, StatusSettingsController $settings): \Illuminate\View\View
     {
-        $query = VisitStatus::query();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Tìm kiếm
-        |--------------------------------------------------------------------------
-        */
-
-        if ($request->filled('search')) {
-            $search = trim(
-                (string) $request->input('search')
-            );
-
-            $query->where(function ($q) use ($search) {
-                $q->where(
-                    'name',
-                    'like',
-                    "%{$search}%"
-                )
-                    ->orWhere(
-                        'description',
-                        'like',
-                        "%{$search}%"
-                    );
-            });
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Lọc trạng thái hoạt động
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $request->filled('is_active')
-            &&
-            in_array(
-                $request->input('is_active'),
-                ['0', '1'],
-                true
-            )
-        ) {
-            $query->where(
-                'is_active',
-                (bool) $request->integer('is_active')
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Sắp xếp
-        |--------------------------------------------------------------------------
-        */
-
-        $visitStatuses = $query
-            ->orderBy('process_order')
-            ->orderBy('id')
-            ->paginate(15)
-            ->withQueryString();
-
-        return view(
-            'admin.visit-statuses.index',
-            compact('visitStatuses')
-        );
+        return $settings->index($request, 'visit');
     }
 
     public function show(

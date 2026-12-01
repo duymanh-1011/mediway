@@ -66,7 +66,7 @@
                             @include('admin.layouts.partials.row-number', ['rows' => $medicalServices, 'index' => $loop->index])
                             <td>@include('admin.layouts.partials.record-code', ['code' => $service->service_code])</td><td>{{ $service->name }}</td><td>{{ number_format($service->price, 0, ',', '.') }} đ</td><td>{{ $service->unit ?: '—' }}</td><td>{{ $service->estimated_duration_minutes ? $service->estimated_duration_minutes.' phút' : '—' }}</td>
                             <td>@include('admin.layouts.partials.status-badge', ['badgeCode' => $service->status])</td>
-                            <td><div class="admin-actions admin-table-actions"><div class="admin-actions"><a class="admin-btn admin-btn-detail" href="{{ route('admin.medical-services.show', $service) }}">Chi tiết</a><a class="admin-btn admin-btn-secondary" href="{{ route('admin.medical-services.edit', $service) }}">Sửa</a></div></div></td>
+                            <td><div class="admin-actions admin-table-actions"><div class="admin-actions"><a class="admin-btn admin-btn-detail" href="{{ route('admin.medical-services.show', [$service, 'group_id' => $serviceGroup->id]) }}">Chi tiết</a><a class="admin-btn admin-btn-secondary" href="{{ route('admin.medical-services.edit', [$service, 'group_id' => $serviceGroup->id]) }}">Sửa</a></div></div></td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="empty-state">Không có dịch vụ phù hợp.</td></tr>

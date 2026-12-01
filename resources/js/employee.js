@@ -1,9 +1,13 @@
 import { initializeResponsiveTables } from './responsive-tables.js';
 import './walk-in-reception.js';
 import { initializeServiceOrderPicker } from './service-order-picker.js';
+import { initializeSimulatedServiceDevice } from './simulated-service-device.js';
+import { initializeDoctorMedicineFilter } from './doctor-medicine-filter.js';
 
 initializeResponsiveTables('.f08 table[data-mobile-records]');
 initializeServiceOrderPicker();
+initializeSimulatedServiceDevice();
+initializeDoctorMedicineFilter();
 
 document.querySelectorAll('[data-workspace-dialog]').forEach((button) => {
     const dialog = document.getElementById(button.dataset.workspaceDialog);
@@ -20,6 +24,16 @@ document.querySelectorAll('[data-workspace-dialog]').forEach((button) => {
             dialog.querySelector('form[method="post"]').requestSubmit();
         }
     });
+});
+
+document.querySelectorAll('[data-payable-cancel]').forEach((control) => {
+    const dialog = control.querySelector('dialog');
+    const open = () => {
+        if (!dialog.open) dialog.showModal();
+    };
+
+    control.querySelector('[data-cancel-open]').addEventListener('click', open);
+    if (control.hasAttribute('data-reopen')) open();
 });
 
 // Sau khi lưu, trở lại đúng phần của đúng lượt khám; không lưu nội dung bệnh án trong trình duyệt.
@@ -53,49 +67,6 @@ if (doctorVisit) {
         doctorReturn.querySelector('form')?.addEventListener('submit', () => remember(doctorReturn.dataset.doctorReturn));
     }
 }
-
-// Đánh lại số thứ tự thuốc để biểu mẫu luôn gửi danh sách liên tiếp lên máy chủ.
-document.querySelectorAll('[data-doctor-prescription]').forEach((form) => {
-    const list = form.querySelector('[data-prescription-rows]');
-    const template = form.querySelector('[data-prescription-template]');
-    const add = form.querySelector('[data-prescription-add]');
-    // Chỉ hiển thị giá tham khảo; máy chủ vẫn kiểm tra lại thuốc, đơn vị và giá khi lưu.
-    const updateUnitPrice = (row) => {
-        const medicine = row.querySelector('select[name$="[medicine_id]"]');
-        const unit = row.querySelector('select[name$="[usage_unit]"]');
-        const hint = row.querySelector('[data-doctor-unit-price]');
-        if (!medicine || !unit || !hint) return;
-        let prices = {};
-        try { prices = JSON.parse(medicine.selectedOptions[0]?.dataset.prices || '{}'); } catch { /* Dữ liệu giá không hợp lệ sẽ được máy chủ từ chối. */ }
-        if (!medicine.value || !unit.value) hint.textContent = 'Chọn thuốc và đơn vị có giá trong danh mục.';
-        else if (Object.hasOwn(prices, unit.value) && Number.isFinite(Number(prices[unit.value]))) hint.textContent = `Đơn giá tham khảo: ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(Number(prices[unit.value]))} đ / ${unit.value}`;
-        else hint.textContent = 'Thuốc chưa có giá cho đơn vị này. Vui lòng chọn đơn vị khác.';
-    };
-    const renumber = () => {
-        const rows = [...list.querySelectorAll('[data-prescription-row]')];
-        rows.forEach((row, index) => {
-            row.querySelector('[data-prescription-number]').textContent = index + 1;
-            row.querySelectorAll('[name^="items["]').forEach((input) => { input.name = input.name.replace(/^items\[[^\]]+\]/, `items[${index}]`); });
-            row.querySelector('[data-prescription-remove]').disabled = rows.length === 1;
-            updateUnitPrice(row);
-        });
-        add.disabled = rows.length >= 30;
-    };
-    add.addEventListener('click', () => {
-        if (list.querySelectorAll('[data-prescription-row]').length >= 30) return;
-        list.append(template.content.cloneNode(true));
-        renumber();
-    });
-    list.addEventListener('click', (event) => {
-        const remove = event.target.closest('[data-prescription-remove]');
-        if (remove && list.querySelectorAll('[data-prescription-row]').length > 1) { remove.closest('[data-prescription-row]').remove(); renumber(); }
-    });
-    list.addEventListener('change', (event) => {
-        const row = event.target.closest('[data-prescription-row]');
-        if (row) updateUnitPrice(row);
-    });
-    renumber();
-});
 
 // Chỉ hiện phần hẹn tái khám khi được chọn; máy chủ vẫn kiểm tra dữ liệu.
 document.querySelectorAll('[data-doctor-conclusion]').forEach((form) => {

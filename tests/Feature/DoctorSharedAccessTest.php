@@ -42,7 +42,8 @@ class DoctorSharedAccessTest extends TestCase
     public function test_doctor_cannot_read_or_write_another_doctors_visit(): void
     {
         $visit = $this->otherVisit('LK-SHARED-NOTE');
-        $this->get(route('doctor.visits.index', ['q' => $visit->visit_code]))->assertOk()->assertDontSee($visit->visit_code);
+        $this->get(route('doctor.visits.index', ['q' => $visit->visit_code]))->assertOk()
+            ->assertViewHas('visits', fn ($visits) => $visits->isEmpty());
         $this->get(route('doctor.visits.show', $visit))->assertNotFound();
         $this->put(route('doctor.visits.clinical.update', $visit), [
             'record_version' => DoctorClinicalVersion::of(null), 'reason_for_visit' => 'Nội dung bác sĩ khác ghi',

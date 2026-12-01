@@ -41,19 +41,17 @@ class DiseaseCatalogNavigationTest extends TestCase
         return new DOMXPath($document);
     }
 
-    public function test_both_catalogs_share_tabs_on_all_eight_pages(): void
+    public function test_disease_pages_use_the_group_menu_without_duplicate_navigation(): void
     {
         $disease = Disease::where('disease_code', 'J00')->firstOrFail();
         foreach (['disease-groups' => $this->group(), 'diseases' => $disease] as $module => $record) {
             foreach (['index', 'create', 'show', 'edit'] as $action) {
                 $html = $this->get(route('admin.'.$module.'.'.$action, in_array($action, ['show', 'edit']) ? $record : []))->assertOk()->getContent();
                 $xpath = $this->document($html);
-                $nav = $xpath->query('//main//nav[@class="admin-tabs" and @aria-label="Danh mục bệnh"]');
-                $this->assertCount(1, $nav);
-                $this->assertCount(2, $xpath->query('./a', $nav->item(0)));
-                $active = $xpath->query('./a[@aria-current="page"]', $nav->item(0));
+                $this->assertCount(0, $xpath->query('//main//nav[@aria-label="Danh mục bệnh"]'));
+                $active = $xpath->query('//aside//a[contains(@class,"active")]');
                 $this->assertCount(1, $active);
-                $this->assertSame(route('admin.'.$module.'.index'), $active->item(0)->getAttribute('href'));
+                $this->assertSame(route('admin.disease-groups.index'), $active->item(0)->getAttribute('href'));
             }
         }
     }

@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\Payments\IssuedReceipt;
+use App\Support\Payments\ReceiptViewData;
+
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\MedicalVisit;
@@ -56,14 +59,18 @@ class QrPaymentService
             ->with('serviceOrderItem.medicalService')->orderBy('id');
     }
 
-    public function create(MedicalVisit $visit, Employee $employee, array $ids): QrPayment
+    public function create(MedicalVisit $visit, Employee $employee, array $ids, ?string $content = null, ?string $notes = null): QrPayment
     {
         abort_unless($provider = self::driver(), 404);
-        [$payment, $created] = DB::transaction(function () use ($visit, $employee, $ids, $provider): array {
+        [$payment, $created] = DB::transaction(function () use ($visit, $employee, $ids, $provider, $content, $notes): array {
             $visit = $this->lockVisit($visit->id);
             $active = QrPayment::blocking()->where('medical_visit_id', $visit->id)->lockForUpdate()->first();
             if ($active) {
                 if ($active->items()->pluck('payable_id')->sort()->values()->all() === collect($ids)->sort()->values()->all()) {
+                    if (($content !== null && $active->payment_content !== $content) || ($notes !== null && $active->notes !== $notes)) {
+                        $this->invalid('Phiếu QR đang chờ có nội dung khác. Hãy mở lại phiếu hiện có hoặc hủy phiếu trước khi lập lại.');
+                    }
+
                     return [$active, false];
                 }
                 $this->invalid('Lượt khám đang có một phiếu QR. Hãy mở phiếu đó trước khi chọn khoản thu khác.');
@@ -95,6 +102,7 @@ class QrPaymentService
             $payment = QrPayment::create([
                 'medical_visit_id' => $visit->id, 'created_by_employee_id' => $employee->id, 'provider' => $provider,
                 'order_code' => random_int(1_000_000_000, 9_999_999_999), 'status' => $creating ? 'CREATING' : 'PENDING',
+                'payment_content' => $content, 'notes' => $notes,
                 'amount' => $total, 'expires_at' => $expires->setTimezone(config('app.timezone')),
             ]);
             $payment->items()->createMany($lines);
@@ -336,6 +344,7 @@ class QrPaymentService
                             'amount' => $items[$payable->id]->amount, 'payment_method' => 'QR', 'transaction_result' => 'SUCCESS',
                             'provider_transaction_code' => $reference, 'started_at' => $locked->created_at, 'paid_at' => $paymentTime,
                             'confirmed_at' => now(), 'collected_by_employee_id' => $locked->created_by_employee_id,
+                            'payment_content' => $locked->payment_content, 'notes' => $locked->notes,
                         ]);
                         $payable->update(['payment_status_id' => $paidStatus->id, 'paid_at' => $paymentTime]);
                         if ($paymentTime->isToday()) {
@@ -343,6 +352,7 @@ class QrPaymentService
                         }
                     }
                     $locked->update(['status' => 'PAID', 'paid_at' => $paymentTime, 'provider_reference' => $reference, 'qr_payload' => null]);
+                    IssuedReceipt::store('qr', $locked->id, app(ReceiptViewData::class)->buildForQr($locked));
                     $this->audit($locked, 'QR_PAYMENT_CONFIRMED', ['amount' => $amount, 'reference' => $reference]);
                 });
             } catch (ValidationException $error) {

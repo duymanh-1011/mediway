@@ -8,6 +8,7 @@ use App\Models\PaymentStatus;
 use App\Models\User;
 use Tests\Fixtures\Seeders\WorkflowFixtureSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PatientNotificationsTest extends TestCase
@@ -29,6 +30,37 @@ class PatientNotificationsTest extends TestCase
             ->assertOk()->assertDontSee($own->appointment_code);
         $this->actingAs($other)->get(route('patient.notifications', ['danh-muc' => 'lich-hen']))
             ->assertOk()->assertSee($others->appointment_code)->assertDontSee($own->appointment_code);
+    }
+
+    public function test_inbox_prioritizes_unread_notifications_and_sorts_each_group_newest_first(): void
+    {
+        $this->seed(WorkflowFixtureSeeder::class);
+        $this->withoutVite();
+        $patient = User::where('business_code', 'BN000001')->firstOrFail();
+        $entries = [
+            ['Tin chưa đọc cũ', '2090-02-01 08:00:00', null],
+            ['Tin đã đọc mới', '2090-02-04 08:00:00', '2090-02-04 08:01:00'],
+            ['Tin chưa đọc cùng giờ A', '2090-02-02 08:00:00', null],
+            ['Tin đã đọc cũ', '2090-02-03 08:00:00', '2090-02-05 08:01:00'],
+            ['Tin chưa đọc cùng giờ B', '2090-02-02 08:00:00', null],
+        ];
+        foreach ($entries as [$title, $occurredAt, $readAt]) {
+            DB::table('patient_notification_inbox')->insert([
+                'patient_id' => $patient->patient->id, 'event_key' => substr(hash('sha256', $title), 0, 60),
+                'title' => $title, 'category' => 'Hệ thống', 'description' => '',
+                'target_path' => '/thong-bao', 'occurred_at' => $occurredAt, 'read_at' => $readAt,
+            ]);
+        }
+        $expected = [
+            'Tin chưa đọc cùng giờ B', 'Tin chưa đọc cùng giờ A', 'Tin chưa đọc cũ',
+            'Tin đã đọc mới', 'Tin đã đọc cũ',
+        ];
+
+        $this->actingAs($patient);
+        foreach (['tat-ca', 'he-thong'] as $category) {
+            $this->get(route('patient.notifications', ['danh-muc' => $category]))
+                ->assertOk()->assertSeeTextInOrder($expected);
+        }
     }
 
     public function test_unread_popup_opens_an_outstanding_charge_and_marks_it_read(): void

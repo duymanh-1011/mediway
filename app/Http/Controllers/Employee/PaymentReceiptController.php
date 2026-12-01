@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Employee;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentTransaction;
 use App\Support\EmployeeAccess;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -19,7 +20,7 @@ class PaymentReceiptController extends Controller
     public function show(
         Request $request,
         PaymentTransaction $transaction
-    ): Response {
+    ): Response|RedirectResponse {
         $user = $request->user();
         $access = app(EmployeeAccess::class);
 
@@ -33,19 +34,18 @@ class PaymentReceiptController extends Controller
 
         $employee = $access->employee($user);
 
-        // Lần triển khai này chỉ hỗ trợ tiền mặt.
-        // Giao dịch chưa thành công không có biên lai thu tiền.
-        abort_unless(
-            $transaction->transaction_result === 'SUCCESS'
-                && $transaction->payment_method === 'CASH',
-            404,
-            'Không tìm thấy biên lai hợp lệ.'
-        );
+        abort_unless($transaction->transaction_result === 'SUCCESS', 404, 'Không tìm thấy hóa đơn hợp lệ.');
+        if ($transaction->payment_method === 'QR') {
+            $payment = $transaction->payable ? $transaction->paidQrForReceipt($transaction->payable) : null;
+            abort_unless($payment, 404);
+
+            return to_route('employee.payments.qr.receipt', $payment);
+        }
 
         $receipt = app(\App\Support\Payments\ReceiptViewData::class);
 
         return response()->view('employee.payments.receipt', [
-            ...($transaction->cash_payment_batch_id ? $receipt->buildForCashBatch($transaction) : $receipt->build($transaction)),
+            ...$receipt->forTransaction($transaction),
             'employee' => $employee,
         ])->header('Cache-Control', 'private, no-store');
     }

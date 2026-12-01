@@ -5,27 +5,48 @@
     const template = form.querySelector('[data-prescription-template]');
     const add = form.querySelector('[data-add-prescription-item]');
     const message = form.querySelector('[data-prescription-limit]');
+    const rows = () => Array.from(container.querySelectorAll('[data-prescription-item]'));
+    const medicineField = 'select[name$="[medicine_id]"]';
     let wholeUnits = [];
     try { wholeUnits = JSON.parse(form.dataset.wholeUnits || '[]'); } catch (_) {}
     let next = Math.max(-1, ...Array.from(container.querySelectorAll('[name^="items["]')).map((input) => Number(input.name.match(/^items\[(\d+)\]/)?.[1] ?? -1))) + 1;
+    const firstInvalidField = () => Array.from(form.elements).find((field) => field.willValidate && !field.validity.valid);
+    const lookupInput = (field) => field.closest('.admin-lookup')?.querySelector('[data-lookup-input]');
+    function openRow(active) {
+        rows().forEach((row) => { row.open = row === active; });
+    }
     function refresh() {
-        const rows = container.querySelectorAll('[data-prescription-item]');
-        rows.forEach((row) => { row.querySelector('[data-remove-prescription-item]').disabled = rows.length === 1; });
-        add.disabled = rows.length >= 30;
-        message.textContent = rows.length >= 30 ? 'Mỗi đơn có tối đa 30 thuốc.' : '';
+        const items = rows();
+        items.forEach((row) => { row.querySelector('[data-remove-prescription-item]').disabled = items.length === 1; });
+        add.disabled = items.length >= 30;
+        message.textContent = items.length >= 30 ? 'Mỗi đơn có tối đa 30 thuốc.' : '';
     }
     add.addEventListener('click', () => {
-        if (container.querySelectorAll('[data-prescription-item]').length >= 30) return;
+        if (rows().length >= 30) return;
         const content = template.innerHTML.replaceAll('__INDEX__', String(next++));
         container.insertAdjacentHTML('beforeend', content);
-        container.lastElementChild.querySelector('select')?.focus();
+        const row = container.lastElementChild;
+        openRow(row);
+        const medicine = row.querySelector(medicineField);
+        requestAnimationFrame(() => {
+            if (row.open) (lookupInput(medicine) || medicine).focus();
+        });
         refresh();
     });
     container.addEventListener('click', (event) => {
+        const summary = event.target.closest('[data-prescription-item-name]');
+        if (summary && !summary.parentElement.open) {
+            event.preventDefault();
+            openRow(summary.parentElement);
+            return;
+        }
         const button = event.target.closest('[data-remove-prescription-item]');
-        if (!button || container.querySelectorAll('[data-prescription-item]').length <= 1) return;
-        button.closest('[data-prescription-item]').remove();
-        add.focus();
+        if (!button || rows().length <= 1) return;
+        const row = button.closest('[data-prescription-item]');
+        const adjacent = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        openRow(adjacent);
+        adjacent.querySelector('summary').focus();
         refresh();
     });
     function updateQuantity(row) {
@@ -47,7 +68,7 @@
         return !invalid;
     }
     function updatePrice(row, resetUnit = false) {
-        const medicine = row.querySelector('select[name$="[medicine_id]"]');
+        const medicine = row.querySelector(medicineField);
         const unit = row.querySelector('select[name$="[usage_unit]"]');
         const display = row.querySelector('[data-unit-price]');
         const total = row.querySelector('[data-line-total]');
@@ -70,21 +91,34 @@
     container.addEventListener('change', (event) => {
         const row = event.target.closest('[data-prescription-item]');
         if (!row) return;
-        if (event.target.matches('select[name$="[medicine_id]"]')) updatePrice(row, true);
+        if (event.target.matches(medicineField)) {
+            row.querySelector('[data-prescription-item-name]').textContent =
+                event.target.selectedOptions[0]?.dataset.medicineName || 'Chưa chọn thuốc';
+            updatePrice(row, true);
+        }
         if (event.target.matches('select[name$="[usage_unit]"]')) updatePrice(row);
     });
     container.addEventListener('input', (event) => {
         if (event.target.matches('input[name$="[quantity]"]')) updatePrice(event.target.closest('[data-prescription-item]'));
     });
+    form.addEventListener('invalid', (event) => {
+        const row = event.target.closest('[data-prescription-item]');
+        if (row && event.target === firstInvalidField()) openRow(row);
+    }, true);
     form.addEventListener('submit', (event) => {
-        for (const row of container.querySelectorAll('[data-prescription-item]')) {
-            if (!updateQuantity(row)) {
-                event.preventDefault();
-                row.querySelector('input[name$="[quantity]"]').focus();
-                break;
-            }
-        }
-    });
-    container.querySelectorAll('[data-prescription-item]').forEach((row) => updatePrice(row));
+        if (!form.noValidate) return;
+        rows().forEach(updateQuantity);
+        const field = firstInvalidField();
+        const row = field?.closest('[data-prescription-item]');
+        if (!row) return;
+
+        event.preventDefault();
+        openRow(row);
+        const lookup = lookupInput(field);
+        if (lookup) lookup.focus();
+        else field.reportValidity();
+    }, true);
+    rows().forEach((row) => updatePrice(row));
+    openRow(container.querySelector('[data-prescription-item-error]') || container.lastElementChild);
     refresh();
 })();

@@ -168,6 +168,95 @@ class EmployeePaymentCollectionTest extends TestCase
             ->assertOk()->assertSee($cashier->employee->full_name);
     }
 
+    public function test_admin_can_select_one_service_fee_without_collecting_the_others(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-15 10:00:00', 'Asia/Ho_Chi_Minh'));
+        $admin = User::where('business_code', 'QT000001')->firstOrFail();
+        $cashier = $this->cashier();
+        $selected = $this->payable();
+        $unselected = Payable::where('payable_code', 'PT000011')->firstOrFail();
+        $this->assertSame($selected->medical_visit_id, $unselected->medical_visit_id);
+
+        $this->actingAs($admin)
+            ->get(route('admin.payables.payment-transactions.create', $selected))
+            ->assertOk()
+            ->assertSee('Chọn dịch vụ cần thanh toán')
+            ->assertSee($selected->payable_code)
+            ->assertSee($unselected->payable_code);
+
+        $this->post(route('admin.payables.payment-transactions.store', $selected), $this->payload([
+            'collected_by_employee_id' => $cashier->employee->id,
+            'selection_submitted' => '1',
+            'payable_ids' => [$selected->id],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('PAID', $selected->fresh()->paymentStatus->name);
+        $this->assertSame('UNPAID', $unselected->fresh()->paymentStatus->name);
+        $this->assertSame(1, $selected->transactions()->where('transaction_result', 'SUCCESS')->count());
+        $this->assertSame(0, $unselected->transactions()->where('transaction_result', 'SUCCESS')->count());
+    }
+
+    public function test_admin_can_collect_all_selected_service_fees_in_one_cash_batch(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-15 10:00:00', 'Asia/Ho_Chi_Minh'));
+        $admin = User::where('business_code', 'QT000001')->firstOrFail();
+        $cashier = $this->cashier();
+        $selected = $this->payable();
+        $alsoSelected = Payable::where('payable_code', 'PT000011')->firstOrFail();
+        $this->assertSame($selected->medical_visit_id, $alsoSelected->medical_visit_id);
+
+        $this->actingAs($admin)->post(route('admin.payables.payment-transactions.store', $selected), $this->payload([
+            'collected_by_employee_id' => $cashier->employee->id,
+            'selection_submitted' => '1',
+            'payable_ids' => [$selected->id, $alsoSelected->id],
+        ]))->assertSessionHasNoErrors();
+
+        $firstTransaction = $selected->fresh()->transactions()->where('transaction_result', 'SUCCESS')->firstOrFail();
+        $secondTransaction = $alsoSelected->fresh()->transactions()->where('transaction_result', 'SUCCESS')->firstOrFail();
+        $this->assertNotNull($firstTransaction->cash_payment_batch_id);
+        $this->assertSame($firstTransaction->cash_payment_batch_id, $secondTransaction->cash_payment_batch_id);
+        $this->assertSame('PAID', $selected->fresh()->paymentStatus->name);
+        $this->assertSame('PAID', $alsoSelected->fresh()->paymentStatus->name);
+        $this->get(route('admin.payment-transactions.receipt', $firstTransaction))->assertOk();
+    }
+
+    public function test_admin_qr_payment_uses_only_the_selected_service_fees(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-15 10:00:00', 'Asia/Ho_Chi_Minh'));
+        config(['services.cashier_qr.driver' => 'demo']);
+        $admin = User::where('business_code', 'QT000001')->firstOrFail();
+        $cashier = $this->cashier();
+        $selected = $this->payable();
+        $alsoSelected = Payable::where('payable_code', 'PT000011')->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.payables.payment-transactions.store', $selected), $this->payload([
+            'collected_by_employee_id' => $cashier->employee->id,
+            'payment_method' => 'QR',
+            'selection_submitted' => '1',
+            'payable_ids' => [$selected->id, $alsoSelected->id],
+        ]))->assertSessionHasNoErrors();
+
+        $qr = \App\Models\QrPayment::where('medical_visit_id', $selected->medical_visit_id)->sole();
+        $this->assertSame(270000, $qr->amount);
+        $this->assertEqualsCanonicalizing([$selected->id, $alsoSelected->id], $qr->items()->pluck('payable_id')->all());
+        $this->assertSame(0, $selected->transactions()->where('transaction_result', 'SUCCESS')->count());
+        $this->assertSame(0, $alsoSelected->transactions()->where('transaction_result', 'SUCCESS')->count());
+    }
+
+    public function test_admin_must_select_at_least_one_service_fee_from_the_form(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-10-15 10:00:00', 'Asia/Ho_Chi_Minh'));
+        $selected = $this->payable();
+        $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail())
+            ->post(route('admin.payables.payment-transactions.store', $selected), $this->payload([
+                'collected_by_employee_id' => $this->cashier()->employee->id,
+                'selection_submitted' => '1',
+            ]))->assertSessionHasErrors('payable_ids');
+
+        $this->assertSame('UNPAID', $selected->fresh()->paymentStatus->name);
+        $this->assertSame(0, $selected->transactions()->where('transaction_result', 'SUCCESS')->count());
+    }
+
     public function test_inactive_cashier_cannot_be_selected_by_admin_or_collect(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-10-15 10:00:00', 'Asia/Ho_Chi_Minh'));

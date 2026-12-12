@@ -150,7 +150,7 @@ final class ExaminationQueueWorkflow
         }
     }
 
-    private function assertReturnReady(MedicalVisit $visit): void
+    public function assertReturnReady(MedicalVisit $visit): void
     {
         $items = ServiceOrderItem::whereHas('serviceOrder', fn ($query) => $query->where('medical_visit_id', $visit->id));
         if (! $items->exists() || (clone $items)->unresolved()->exists()) {

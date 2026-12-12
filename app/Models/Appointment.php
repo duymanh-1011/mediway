@@ -11,16 +11,19 @@ class Appointment extends Model
 {
     public const BOOKING_ADVANCE_DAYS = 4;
     public const RECEPTION_ADVANCE_MINUTES = 60;
+    public const NO_SHOW_GRACE_MINUTES = 15;
 
     public function noShowDeadline(): ?CarbonImmutable
     {
+        $slot = $this->appointmentTimeSlot;
         $schedule = $this->appointmentTimeSlot?->doctorSchedule;
-        if (! $this->appointment_date || ! $schedule?->end_time
-            || ! $schedule->work_date?->isSameDay($this->appointment_date)) {
+        if (! $this->appointment_date || ! $slot?->start_time
+            || ! $schedule?->work_date?->isSameDay($this->appointment_date)) {
             return null;
         }
 
-        return CarbonImmutable::parse($schedule->work_date->toDateString().' '.$schedule->end_time, config('app.timezone'));
+        return CarbonImmutable::parse($schedule->work_date->toDateString().' '.$slot->start_time, config('app.timezone'))
+            ->addMinutes(self::NO_SHOW_GRACE_MINUTES);
     }
 
     protected $fillable = [
@@ -69,8 +72,8 @@ class Appointment extends Model
         if ($this->appointment_date->isBefore(today())) {
             return 'APPOINTMENT_PAST_DAY';
         }
-        if ($this->appointment_date->isToday() && ($time = $this->appointmentTimeSlot?->end_time)
-            && CarbonImmutable::parse($time)->format('H:i:s') <= now()->format('H:i:s')) {
+        if ($this->appointment_date->isToday() && ($deadline = $this->noShowDeadline())
+            && now()->greaterThanOrEqualTo($deadline)) {
             return 'APPOINTMENT_LATE';
         }
 
@@ -89,8 +92,8 @@ class Appointment extends Model
     {
         $slot = $this->appointmentTimeSlot;
         $schedule = $slot?->doctorSchedule;
-        $shiftEnd = $this->noShowDeadline();
-        if (! $slot?->start_time || ! $schedule?->start_time || ! $shiftEnd) {
+        $deadline = $this->noShowDeadline();
+        if (! $slot?->start_time || ! $schedule?->start_time || ! $deadline) {
             return null;
         }
 
@@ -98,7 +101,7 @@ class Appointment extends Model
         $shiftStart = CarbonImmutable::parse($date.' '.$schedule->start_time, config('app.timezone'));
         $earlyStart = CarbonImmutable::parse($date.' '.$slot->start_time, config('app.timezone'))->subMinutes(self::RECEPTION_ADVANCE_MINUTES);
 
-        return ['start' => $shiftStart->greaterThan($earlyStart) ? $shiftStart : $earlyStart, 'end' => $shiftEnd];
+        return ['start' => $shiftStart->greaterThan($earlyStart) ? $shiftStart : $earlyStart, 'end' => $deadline];
     }
 
     public function receptionUnavailableReason(): ?string
@@ -114,7 +117,7 @@ class Appointment extends Model
             return 'Chỉ có thể tiếp nhận từ '.$window['start']->format('H:i').' ngày '.$window['start']->format('d/m/Y').' (tối đa 1 giờ trước giờ hẹn và trong ca làm việc của bác sĩ).';
         }
         if (now()->greaterThanOrEqualTo($window['end'])) {
-            return 'Ca làm việc của bác sĩ đã kết thúc lúc '.$window['end']->format('H:i').', không thể tiếp nhận lịch hẹn này.';
+            return 'Đã quá thời gian cho phép 15 phút kể từ giờ bắt đầu khung hẹn ('.$window['end']->format('H:i').'), không thể tiếp nhận lịch hẹn này.';
         }
         return null;
     }

@@ -53,7 +53,7 @@ class AutoCancelNoShowTest extends TestCase
         return $appointment->fresh();
     }
 
-    public function test_no_show_expires_exactly_when_the_configured_shift_ends(): void
+    public function test_no_show_expires_exactly_fifteen_minutes_after_the_booked_slot_starts(): void
     {
         $this->withoutVite();
         $appointment = $this->bookedFixture();
@@ -65,15 +65,15 @@ class AutoCancelNoShowTest extends TestCase
             'afternoon_start' => '13:30', 'afternoon_end' => '17:00',
         ]);
         $this->assertSame('11:30:00', $schedule->fresh()->end_time);
-        $end = $appointment->appointment_date->copy()->setTime(11, 30);
+        $end = $appointment->appointment_date->copy()->setTime(8, 45);
         $this->actingAs($appointment->patient->user);
 
         $this->travelTo($end->copy()->subSecond());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
         $this->assertNull($appointment->fresh()->receptionUnavailableReason());
-        $this->get(route('patient.appointments'))->assertOk()->assertSee($appointment->appointment_code)->assertSee('Trễ giờ hẹn');
-        $this->get(route('patient.appointments.show', $appointment))->assertOk()->assertSee('Trễ giờ hẹn');
+        $this->get(route('patient.appointments'))->assertOk()->assertSee($appointment->appointment_code);
+        $this->get(route('patient.appointments.show', $appointment))->assertOk()->assertSee($appointment->appointment_code);
 
         $this->travelTo($end);
         $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail());
@@ -81,7 +81,7 @@ class AutoCancelNoShowTest extends TestCase
         $this->assertFalse($appointment->medicalVisit()->exists());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('CANCELLED', $appointment->fresh()->appointmentStatus->name);
-        $this->assertStringContainsString('kết thúc lúc 11:30', $appointment->fresh()->cancellation_reason);
+        $this->assertStringContainsString('08:45', $appointment->fresh()->cancellation_reason);
         $this->actingAs($appointment->patient->user);
         $this->get(route('patient.appointments'))->assertOk()->assertDontSee($appointment->appointment_code);
         $this->get(route('patient.appointments.show', $appointment))->assertOk()->assertSee('Đã hủy');
@@ -90,6 +90,7 @@ class AutoCancelNoShowTest extends TestCase
     public function test_expired_booked_appointment_is_cancelled_and_audited(): void
     {
         $appointment = $this->bookedFixture();
+        $this->travelTo($appointment->noShowDeadline());
 
         $this->assertFalse(
             $appointment->medicalVisit()->exists()
@@ -150,6 +151,7 @@ class AutoCancelNoShowTest extends TestCase
     public function test_dry_run_does_not_write(): void
     {
         $appointment = $this->bookedFixture();
+        $this->travelTo($appointment->noShowDeadline());
 
         $this->artisan(
             'appointments:expire-unattended',
@@ -177,13 +179,13 @@ class AutoCancelNoShowTest extends TestCase
         );
     }
 
-    public function test_an_afternoon_booking_waits_for_its_own_shift_end(): void
+    public function test_an_afternoon_booking_expires_fifteen_minutes_after_its_slot_starts(): void
     {
         $appointment = $this->bookedFixture();
         $slot = $appointment->appointmentTimeSlot;
         $slot->doctorSchedule->update(['start_time' => '13:30:00', 'end_time' => '18:00:00']);
         $slot->update(['start_time' => '14:00:00', 'end_time' => '14:30:00']);
-        $deadline = $appointment->appointment_date->copy()->setTime(18, 0);
+        $deadline = $appointment->appointment_date->copy()->setTime(14, 15);
         $this->travelTo($deadline->copy()->subSecond());
         $this->artisan('appointments:expire-unattended')->assertExitCode(0);
         $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
@@ -196,6 +198,7 @@ class AutoCancelNoShowTest extends TestCase
     public function test_running_twice_does_not_duplicate_audit(): void
     {
         $appointment = $this->bookedFixture();
+        $this->travelTo($appointment->noShowDeadline());
 
         $this->artisan(
             'appointments:expire-unattended'

@@ -30,6 +30,9 @@ class MedicalVisitController extends Controller
                 'specialty',
                 'examinationRoom',
                 'status',
+                'queues',
+                'serviceOrders.items.serviceStatus',
+                'serviceOrders.items.result',
             ]);
 
         if ($request->filled('search')) {
@@ -144,6 +147,9 @@ class MedicalVisitController extends Controller
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
+        $medicalVisits->getCollection()->each(
+            fn (MedicalVisit $visit) => $visit->setAttribute('needs_follow_up', $visit->needsFollowUp())
+        );
 
         $visitStatuses = VisitStatus::query()
             ->orderBy('process_order')

@@ -27,7 +27,7 @@ Artisan::command('inspire', function () {
 |--------------------------------------------------------------------------
 |
 | Chỉ hủy lịch hẹn BOOKED khi:
-| - Đã đến giờ kết thúc ca làm việc gắn với lịch hẹn.
+| - Đã quá 15 phút kể từ giờ bắt đầu khung hẹn.
 | - Bệnh nhân chưa được tiếp nhận.
 | - Chưa có lượt khám liên kết.
 |

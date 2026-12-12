@@ -367,6 +367,9 @@
                                 @if ($visit->status)
 
                                     @include('admin.layouts.partials.status-badge', ['badgeCode' => $visit->displayStatus()])
+                                    @if ($visit->needs_follow_up)
+                                        <div class="admin-u-ade7448d">@include('admin.layouts.partials.status-badge', ['badgeCode' => 'FOLLOW_UP_REQUIRED'])</div>
+                                    @endif
 
                                 @else
 

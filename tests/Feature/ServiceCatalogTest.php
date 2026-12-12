@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MedicalService;
 use App\Models\ServiceGroup;
+use App\Models\Specialty;
 use App\Models\User;
 use Database\Seeders\AdministratorSeeder;
 use Database\Seeders\RoleSeeder;
@@ -19,7 +20,7 @@ class ServiceCatalogTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed([RoleSeeder::class, UserSeeder::class, AdministratorSeeder::class, \Database\Seeders\ServiceResultTemplateSeeder::class]);
+        $this->seed([RoleSeeder::class, UserSeeder::class, AdministratorSeeder::class, \Database\Seeders\SpecialtySeeder::class, \Database\Seeders\ServiceResultTemplateSeeder::class]);
         $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail());
     }
 
@@ -53,6 +54,26 @@ class ServiceCatalogTest extends TestCase
             $this->get($edit)->assertOk()->assertSee('href="'.$detail.'"', false);
         }
         $this->get(route('admin.medical-services.create', ['group_id' => $first->id]))->assertOk()->assertViewHas('selectedGroupIds', [$first->id]);
+    }
+
+    public function test_admin_can_map_service_to_specialties_and_a_device_profile(): void
+    {
+        $group = $this->group('XN');
+        $specialty = Specialty::where('specialty_code', 'CKTMH')->firstOrFail();
+        $data = [
+            ...$this->serviceData([$group->id]),
+            'specialty_ids' => [$specialty->id],
+            'device_profile' => 'hematology',
+        ];
+
+        $this->post(route('admin.medical-services.store'), $data)->assertSessionHasNoErrors();
+        $service = MedicalService::sole()->fresh('specialties');
+
+        $this->assertSame('hematology', $service->device_profile);
+        $this->assertSame([$specialty->id], $service->specialties->modelKeys());
+        $this->get(route('admin.medical-services.edit', $service))
+            ->assertOk()->assertSee('Chuyên khoa được phép thực hiện')
+            ->assertSee('Hồ sơ thiết bị mô phỏng');
     }
 
     public function test_assignment_preserves_other_groups_and_is_idempotent(): void

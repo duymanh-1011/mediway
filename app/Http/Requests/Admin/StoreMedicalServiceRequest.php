@@ -32,6 +32,13 @@ class StoreMedicalServiceRequest extends FormRequest
                 Rule::exists('service_groups', 'id')->where('status', 'ACTIVE'),
             ],
 
+            'specialty_ids' => ['sometimes', 'array'],
+            'specialty_ids.*' => [
+                'required', 'integer', 'distinct',
+                Rule::exists('specialties', 'id')->where('status', 'ACTIVE'),
+            ],
+            'device_profile' => ['nullable', 'string', 'max:60', Rule::in(array_keys(config('service_devices.profiles', [])))],
+
             'name' => [
                 'required',
                 'string',

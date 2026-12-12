@@ -79,6 +79,7 @@
     ]
   },
   "immunology": {"device": "Hệ thống phân tích vi sinh và miễn dịch"},
+  "microbiology": {"device": "Hệ thống phân tích vi sinh và kháng sinh đồ"},
   "xray": {"device": "Máy X-quang kỹ thuật số"},
   "ct": {"device": "Máy chụp cắt lớp vi tính (CT)"},
   "mri": {"device": "Máy chụp cộng hưởng từ (MRI)"},

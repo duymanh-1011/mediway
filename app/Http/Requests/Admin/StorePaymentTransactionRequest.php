@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Models\Employee;
+use App\Models\Payable;
 use Closure;
 
 class StorePaymentTransactionRequest extends FormRequest
@@ -16,6 +17,9 @@ class StorePaymentTransactionRequest extends FormRequest
 
     public function rules(): array
     {
+        $payable = $this->route('payable');
+        $isService = $payable instanceof Payable && $payable->payment_type === 'SERVICE_FEE';
+
         return [
             'collected_by_employee_id' => ['bail', 'required', 'integer', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! Employee::activeCashiers()->whereKey($value)->exists()) {
@@ -29,6 +33,15 @@ class StorePaymentTransactionRequest extends FormRequest
                     ...(\App\Services\QrPaymentService::driver() && \App\Models\QrPayment::supports($this->route('payable')) ? ['QR'] : []),
                 ]),
             ],
+
+            'payable_ids' => [
+                Rule::requiredIf($isService && $this->has('selection_submitted')),
+                'array',
+                'min:1',
+                'max:100',
+                Rule::prohibitedIf(! $isService),
+            ],
+            'payable_ids.*' => ['required', 'integer', 'distinct', 'min:1'],
 
             'provider_transaction_code' => [
                 'nullable',
@@ -60,6 +73,9 @@ class StorePaymentTransactionRequest extends FormRequest
             'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',
 
             'payment_method.in' => 'Vui lòng chọn phương thức thanh toán từ các lựa chọn có sẵn.',
+            'payable_ids.required' => 'Vui lòng chọn ít nhất một dịch vụ cần thanh toán.',
+            'payable_ids.min' => 'Vui lòng chọn ít nhất một dịch vụ cần thanh toán.',
+            'payable_ids.max' => 'Có thể thanh toán tối đa 100 dịch vụ trong một lần.',
 
             'provider_transaction_code.max' => 'Mã giao dịch nhà cung cấp không được vượt quá 120 ký tự.',
 

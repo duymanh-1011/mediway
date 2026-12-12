@@ -10,6 +10,7 @@ class MedicalService extends Model
 {
     protected $fillable = [
         'service_code',
+        'device_profile',
 
         'name',
         'description',
@@ -40,6 +41,19 @@ class MedicalService extends Model
             'service_group_medical_service',
             'medical_service_id',
             'service_group_id'
+        )->withTimestamps();
+    }
+
+    /**
+     * Chuyên khoa được phép thực hiện dịch vụ này.
+     */
+    public function specialties(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Specialty::class,
+            'medical_service_specialties',
+            'medical_service_id',
+            'specialty_id'
         )->withTimestamps();
     }
 

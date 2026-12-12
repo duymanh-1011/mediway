@@ -15,7 +15,7 @@ class ExpireUnattendedAppointments extends Command
         {--dry-run : Chỉ liệt kê số ứng viên, không ghi dữ liệu}
         {--limit=200 : Số lịch tối đa trong một lượt}';
 
-    protected $description = 'Tự hủy lịch chưa được tiếp nhận khi ca làm việc của bác sĩ kết thúc.';
+    protected $description = 'Tự hủy lịch chưa được tiếp nhận sau 15 phút kể từ giờ hẹn.';
 
     public function handle(): int
     {
@@ -121,9 +121,9 @@ class ExpireUnattendedAppointments extends Command
                                 $cutoff->toDateString()
                             )
                             ->whereTime(
-                                'ds.end_time',
+                                's.start_time',
                                 '<=',
-                                $cutoff->format('H:i:s')
+                                $cutoff->copy()->subMinutes(Appointment::NO_SHOW_GRACE_MINUTES)->format('H:i:s')
                             );
                     });
             })
@@ -230,7 +230,7 @@ class ExpireUnattendedAppointments extends Command
                     }
 
                     $reason =
-                        '[AUTO_NO_SHOW] Hệ thống tự động hủy vì ca làm việc kết thúc lúc '.$deadline->format('H:i').' mà lịch hẹn chưa được tiếp nhận.';
+                        '[AUTO_NO_SHOW] Hệ thống tự động hủy vì bệnh nhân chưa được tiếp nhận trong vòng 15 phút kể từ giờ hẹn ('.$deadline->format('H:i').').';
 
                     $oldValues = [
                         'appointment_status_id' =>

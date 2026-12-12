@@ -369,6 +369,40 @@
 </div>
 
 
+{{-- Phạm vi chuyên khoa --}}
+<div class="form-group">
+    <input type="hidden" name="sync_specialty_ids" value="1">
+    <label class="form-label">Chuyên khoa được phép thực hiện</label>
+    <p class="admin-u-3093b01f">Bác sĩ chỉ thấy dịch vụ được gán cho chuyên khoa của mình. Dịch vụ chưa gán chỉ hiện trong không gian bác sĩ đa khoa.</p>
+    @php($selectedSpecialtyIds = array_map('strval', old('specialty_ids', $selectedSpecialtyIds ?? [])))
+    <div class="admin-u-ac346560">
+        @forelse ($specialties as $specialty)
+            <label class="admin-u-f8f78645">
+                <input type="checkbox" name="specialty_ids[]" value="{{ $specialty->id }}"
+                    @checked(in_array((string) $specialty->id, $selectedSpecialtyIds, true))>
+                <span><strong class="admin-u-b50f5cea">{{ $specialty->name }}</strong>
+                    <span class="admin-u-fe84f0ba">{{ $specialty->specialty_code }}@if ($specialty->status !== 'ACTIVE') · Ngừng hoạt động @endif</span></span>
+            </label>
+        @empty
+            <div class="admin-u-980de5d0">Chưa có chuyên khoa để lựa chọn.</div>
+        @endforelse
+    </div>
+    @error('specialty_ids')<div class="field-error">{{ \App\Models\AdminDisplay::text($message) }}</div>@enderror
+    @error('specialty_ids.*')<div class="field-error">{{ \App\Models\AdminDisplay::text($message) }}</div>@enderror
+</div>
+
+<div class="form-group">
+    <label for="device_profile" class="form-label">Hồ sơ thiết bị mô phỏng</label>
+    <select id="device_profile" name="device_profile" class="form-control">
+        <option value="">Không cấu hình dữ liệu máy</option>
+        @foreach ($deviceProfiles as $profileCode => $profileName)
+            <option value="{{ $profileCode }}" @selected(old('device_profile', $medicalService->device_profile ?? '') === $profileCode)>{{ $profileName }} · {{ $profileCode }}</option>
+        @endforeach
+    </select>
+    <small>Chỉ dùng dữ liệu mô phỏng trong môi trường cho phép; không kết nối thiết bị y tế thật.</small>
+    @error('device_profile')<div class="field-error">{{ \App\Models\AdminDisplay::text($message) }}</div>@enderror
+</div>
+
 {{-- Mô tả --}}
 <div class="form-group">
 

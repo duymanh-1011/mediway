@@ -64,6 +64,32 @@ class OvernightCareTest extends TestCase
         $this->assertSame('UNPAID', $next->fresh()->paymentStatus->name);
     }
 
+    public function test_long_running_visit_is_flagged_for_staff_follow_up_without_being_cancelled(): void
+    {
+        $fee = $this->fee('PT000011');
+        $visit = $fee->medicalVisit;
+        $visit->update(['visit_status_id' => VisitStatus::where('name', 'WAITING_FOR_SERVICE')->sole()->id]);
+        $fee->update(['payment_status_id' => PaymentStatus::where('name', 'PAID')->sole()->id, 'paid_at' => now()]);
+        $visit->payables()->update(['payment_status_id' => PaymentStatus::where('name', 'PAID')->sole()->id, 'paid_at' => now()]);
+        $item = $fee->serviceOrderItem;
+        $item->update([
+            'service_status_id' => ServiceStatus::where('name', 'COMPLETED')->sole()->id,
+            'started_at' => now(),
+            'completed_at' => now(),
+        ]);
+        $this->assertFalse($visit->fresh()->needsFollowUp());
+
+        // Thu -> Thứ ba: ba ngày làm việc đã trôi qua (không tính cuối tuần).
+        $this->travel(5)->days();
+        $this->artisan('care:expire-overnight')->assertSuccessful();
+
+        $this->assertSame('WAITING_FOR_SERVICE', $visit->fresh()->status->name);
+        $this->assertTrue($visit->fresh()->needsFollowUp());
+        $this->assertSame('COMPLETED', $item->fresh()->serviceStatus->name);
+        $this->actingAs(User::where('business_code', 'QT000001')->sole())
+            ->get(route('admin.visits.index'))->assertOk()->assertSeeText('Cần nhân viên theo dõi');
+    }
+
     public function test_first_local_request_after_midnight_catches_up_without_a_scheduler(): void
     {
         $fee = $this->fee('PT000012');

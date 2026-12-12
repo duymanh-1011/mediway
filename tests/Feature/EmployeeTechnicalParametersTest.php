@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\MedicalService;
+use App\Models\Doctor;
+use App\Models\Specialty;
+use App\Support\SimulatedServiceDevice;
 use App\Models\PaymentStatus;
 use App\Models\ServiceOrder;
 use App\Models\ServiceResult;
@@ -23,7 +26,11 @@ class EmployeeTechnicalParametersTest extends TestCase
         parent::setUp();
         $this->app->make(WorkflowFixtureSeeder::class)->setContainer($this->app)->__invoke(['includePracticeData' => true]);
         $this->withoutVite();
-        $this->actingAsDoctorWorkspace(User::where('business_code', 'BS000001')->firstOrFail(), 'services');
+        $doctorUser = User::where('business_code', 'BS000001')->firstOrFail();
+        Doctor::where('user_id', $doctorUser->id)->update([
+            'specialty_id' => Specialty::where('specialty_code', 'CKDK')->value('id'),
+        ]);
+        $this->actingAsDoctorWorkspace($doctorUser, 'services');
     }
 
     private function saveResult(string $group, $item, array $data)
@@ -80,6 +87,73 @@ class EmployeeTechnicalParametersTest extends TestCase
         $this->actingAsDoctorWorkspace(User::where('business_code', 'BS000001')->firstOrFail(), 'services')
             ->post(route('doctor.laboratory.start', $item->id))->assertSessionHasNoErrors();
         return $item->fresh();
+    }
+
+    public function test_specialist_sees_only_services_mapped_to_their_specialty_and_cannot_open_another_specialty_directly(): void
+    {
+        $doctorUser = User::where('business_code', 'BS000001')->firstOrFail();
+        Doctor::where('user_id', $doctorUser->id)->update([
+            'specialty_id' => Specialty::where('specialty_code', 'CKTMH')->value('id'),
+        ]);
+
+        $this->get(route('doctor.services.index'))->assertOk()
+            ->assertSee('DVTDCN002')
+            ->assertDontSee('DVTDCN001');
+
+        $this->get(route('doctor.services.orders', ['group' => 'TDCN', 'service' => 'DVTDCN001']))
+            ->assertNotFound();
+    }
+
+    public function test_device_profile_is_not_guessed_from_service_name_or_group(): void
+    {
+        $service = MedicalService::where('service_code', 'DVXN002')->firstOrFail();
+        $template = $service->resultTemplatesAt(now()->toDateString())->sole();
+        $service->update(['device_profile' => null]);
+
+        $payload = app(SimulatedServiceDevice::class)->payload($service->fresh(), $template);
+
+        $this->assertSame([], $payload['template_values']);
+        $this->assertNull($payload['device']);
+
+        $service->update(['device_profile' => 'hematology']);
+        $mismatchedProfile = app(SimulatedServiceDevice::class)->payload($service->fresh(), $template);
+        $this->assertSame([], $mismatchedProfile['template_values']);
+        $this->assertNull($mismatchedProfile['device']);
+    }
+
+    public function test_device_registry_and_service_overrides_use_matching_profiles(): void
+    {
+        $profiles = config('service_devices.profiles');
+        $serviceProfiles = config('service_devices.service_profiles');
+        $overrides = json_decode(file_get_contents(resource_path('data/simulated-service-device-overrides.json')), true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($serviceProfiles as $serviceCode => $profile) {
+            $this->assertArrayHasKey($profile, $profiles, "Unknown device profile for {$serviceCode}");
+        }
+        foreach ($overrides as $serviceCode => $override) {
+            $this->assertSame($serviceProfiles[$serviceCode] ?? null, $override['profile'] ?? null, "Mismatched override for {$serviceCode}");
+        }
+    }
+
+    public function test_machine_payload_is_specific_to_service_and_fits_its_result_template(): void
+    {
+        $hearingTest = MedicalService::where('service_code', 'DVTDCN004')->firstOrFail();
+        $hearingTemplate = $hearingTest->resultTemplatesAt(now()->toDateString())->sole();
+        $hearingPayload = app(SimulatedServiceDevice::class)->payload($hearingTest, $hearingTemplate);
+        $this->assertSame('audiometry', $hearingPayload['profile']);
+        $this->assertSame('Tai phải 500 Hz', $hearingPayload['template_values']['measurements'][0]['name']);
+        $this->assertStringNotContainsString('WBC', json_encode($hearingPayload['template_values']));
+
+        $crp = MedicalService::where('service_code', 'DVXN002')->firstOrFail();
+        $chemistry = MedicalService::create([
+            'service_code' => 'DV9000001', 'device_profile' => 'chemistry', 'name' => 'Định lượng AST (GOT)',
+            'price' => 55000, 'unit' => 'lần', 'status' => 'ACTIVE', 'display_order' => 1,
+        ]);
+        $chemistry->resultTemplates()->sync($crp->resultTemplates()->allRelatedIds());
+        $chemistryTemplate = $chemistry->resultTemplatesAt(now()->toDateString())->sole();
+        $chemistryPayload = app(SimulatedServiceDevice::class)->payload($chemistry, $chemistryTemplate);
+        $this->assertSame('AST (GOT)', $chemistryPayload['template_values']['measurements'][0]['name']);
+        $this->assertStringNotContainsString('CRP', json_encode($chemistryPayload['template_values']));
     }
 
     public function test_device_json_prefills_the_current_form_without_saving_or_bypassing_ownership(): void
@@ -145,7 +219,7 @@ class EmployeeTechnicalParametersTest extends TestCase
         $this->assertSame('test', $item->fresh()->result->template_snapshot['device_source']);
         $this->assertSame('2026-12-01T08:15', $item->fresh()->result->template_values['specimen_collected_at']);
         $this->get(route('doctor.services.print', $item))->assertOk()
-            ->assertSeeText('Bác sĩ chỉ định')->assertSeeText('Dữ liệu thử')->assertSeeText('BP001')
+            ->assertDontSeeText('Bác sĩ chỉ định')->assertDontSeeText('Dữ liệu thử')->assertSeeText('BP001')
             ->assertSeeText('01/12/2026 08:15')
             ->assertSeeText('BASO%')->assertSeeText('Nhận xét do bác sĩ nhập')->assertSeeText('Kết luận do bác sĩ nhập');
     }
@@ -350,7 +424,7 @@ class EmployeeTechnicalParametersTest extends TestCase
         $service = MedicalService::whereHas('serviceGroups', fn ($q) => $q->where('service_group_code', 'CDHA'))->firstOrFail();
         $item->update(['medical_service_id' => $service->id]);
         $item->payable->update(['payment_status_id' => PaymentStatus::where('allows_service_execution', true)->firstOrFail()->id]);
-        $this->actingAsDoctorWorkspace(User::where('business_code', 'BS000002')->firstOrFail(), 'services');
+        $this->actingAsDoctorWorkspace(User::where('business_code', 'BS000001')->firstOrFail(), 'services');
         $this->post(route('doctor.imaging.start', $item->id))->assertSessionHasNoErrors();
         $this->saveResult('imaging', $item, ['parameters_present' => '1'])->assertSessionHasErrors('parameters');
         $this->saveResult('imaging', $item, ['result_summary' => 'Mô tả hình ảnh'])->assertSessionHasNoErrors();
@@ -365,7 +439,7 @@ class EmployeeTechnicalParametersTest extends TestCase
         $item = $this->pendingItem();
         $item->update(['medical_service_id' => MedicalService::where('service_code', 'DVCD003')->firstOrFail()->id]);
         $item->payable->update(['payment_status_id' => PaymentStatus::where('allows_service_execution', true)->firstOrFail()->id]);
-        $technician = User::where('business_code', 'BS000002')->firstOrFail();
+        $technician = User::where('business_code', 'BS000001')->firstOrFail();
         $patient = $item->serviceOrder->medicalVisit->patient->user;
 
         $this->actingAsDoctorWorkspace($technician, 'services')->post(route('doctor.imaging.start', $item->id))->assertSessionHasNoErrors();
@@ -480,7 +554,7 @@ class EmployeeTechnicalParametersTest extends TestCase
 
         $this->flushSession();
         $other = User::where('business_code', 'BS000002')->firstOrFail();
-        $this->actingAsDoctorWorkspace($other, 'services')->get($orders)->assertOk()->assertDontSee($url);
+        $this->actingAsDoctorWorkspace($other, 'services')->get($orders)->assertNotFound();
         $this->get($url)->assertNotFound();
     }
 

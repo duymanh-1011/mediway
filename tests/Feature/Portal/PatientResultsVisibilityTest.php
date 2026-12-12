@@ -177,6 +177,7 @@ class PatientResultsVisibilityTest extends TestCase
             ->assertSee('Kết luận khám của bệnh nhân A')->assertDontSee('Kết luận riêng của bệnh nhân B')
             ->assertSee(route('patient.results.visit-print', $visit));
         $this->get($servicePrint)->assertOk()->assertSee('PHIẾU KẾT QUẢ DỊCH VỤ')->assertSee('data-print-document', false)
+            ->assertSee('II.</span> Nội dung kết quả', false)->assertDontSee('Thông tin chỉ định')->assertDontSee('III.</span> Nội dung kết quả', false)
             ->assertSeeInOrder([
                 'Thông tin bệnh nhân', 'Số CCCD', $patient->patient->detail->citizen_id_number, 'Số điện thoại', $patient->phone,
                 'Địa chỉ', 'Chẩn đoán', 'Nội dung kết quả', 'Kết quả '.$own->serviceOrderItem->medicalService->name,

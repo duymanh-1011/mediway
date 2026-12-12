@@ -39,7 +39,10 @@ class DoctorClinicalWriteTest extends TestCase
         $this->put($url, ['record_version' => $version, 'reason_for_visit' => 'Đau đầu kiểm thử'])
             ->assertSessionHasNoErrors();
         $this->assertSame('Đau đầu kiểm thử', $visit->fresh()->clinicalNote->reason_for_visit);
-        $this->get(route('doctor.visits.show', $visit))->assertOk()->assertSee('Đau đầu kiểm thử');
+        $this->get(route('doctor.visits.show', $visit))->assertOk()->assertSee('Đau đầu kiểm thử')
+            ->assertSee('Tìm bệnh theo tên, mã hoặc tên gọi khác')
+            ->assertSee('data-disease-search-input', false)
+            ->assertSee('data-disease-search-options', false);
         $this->put($url, ['record_version' => $version, 'reason_for_visit' => 'Dữ liệu cũ'])
             ->assertSessionHasErrors('record_version');
         $this->assertSame('Đau đầu kiểm thử', $visit->fresh()->clinicalNote->reason_for_visit);

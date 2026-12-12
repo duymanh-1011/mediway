@@ -221,11 +221,32 @@ class PaymentTransactionController extends Controller
 
         $employees = Employee::activeCashiers()->orderBy('full_name')->get(['id', 'employee_code', 'full_name']);
 
+        $isService = $payable->payment_type === 'SERVICE_FEE';
+        $servicePayables = $isService
+            ? Payable::query()->outstandingServiceFeesForVisit($payable->medicalVisit)
+                ->with('serviceOrderItem.medicalService')
+                ->orderBy('id')
+                ->get()
+                ->reject(fn (Payable $fee) => $fee->isOverdue())
+                ->values()
+            : collect();
+        $activeQr = \App\Models\QrPayment::supports($payable)
+            ? \App\Models\QrPayment::blocking()
+                ->where('medical_visit_id', $payable->medical_visit_id)
+                ->with('items')
+                ->first()
+            : null;
+        $reservedPayableIds = $activeQr?->items
+            ->pluck('payable_id')
+            ->map(fn ($id) => (int) $id)
+            ->all() ?? [];
+        $qrAvailable = \App\Models\QrPayment::supports($payable)
+            && ! $activeQr
+            && \App\Services\QrPaymentService::driver() !== null;
+
         return view(
             'admin.payment-transactions.create',
-            compact(
-                'payable', 'employees'
-            )
+            compact('payable', 'employees', 'isService', 'servicePayables', 'activeQr', 'reservedPayableIds', 'qrAvailable')
         );
     }
 
@@ -282,25 +303,36 @@ class PaymentTransactionController extends Controller
         | Trạng thái PAID
         |--------------------------------------------------------------------------
         */
-        if ($request->validated('payment_method') === 'QR') {
+        $data = $request->validated();
+        $isService = $payable->payment_type === 'SERVICE_FEE';
+        $payableIds = array_map('intval', $data['payable_ids'] ?? [$payable->id]);
+
+        if ($data['payment_method'] === 'QR') {
             $collector = Employee::activeCashiers()->findOrFail($request->validated('collected_by_employee_id'));
             $qr = app(\App\Services\QrPaymentService::class)->create(
-                $payable->medicalVisit, $collector, [$payable->id],
-                $request->validated('payment_content'), $request->validated('notes'),
+                $payable->medicalVisit, $collector, $isService ? $payableIds : [$payable->id],
+                $data['payment_content'] ?? null, $data['notes'] ?? null,
             );
             return to_route('admin.payments.qr.show', $qr);
         }
 
-        $transaction = app(\App\Services\PaymentCollectionService::class)->collect($request, $payable, $request->validated());
-        return redirect()
-            ->route(
-                'admin.payment-transactions.show',
-                $transaction->id
-            )
-            ->with(
-                'success',
-                'Đã ghi nhận thanh toán thành công cho khoản thu này.'
-            );
+        $collection = app(\App\Services\PaymentCollectionService::class);
+        $usesServiceSelection = $isService
+            && (array_key_exists('payable_ids', $data) || $request->has('selection_submitted'));
+        $transaction = $usesServiceSelection
+            ? $collection->collectServiceFees($request, $payable->medicalVisit, $payableIds, $data)
+            : $collection->collect($request, $payable, $data);
+
+        $response = $transaction->cash_payment_batch_id
+            ? to_route('admin.payment-transactions.receipt', $transaction)
+            : to_route('admin.payment-transactions.show', $transaction);
+
+        return $response->with(
+            'success',
+            count($payableIds) > 1
+                ? 'Đã ghi nhận thanh toán cho các khoản dịch vụ đã chọn.'
+                : 'Đã ghi nhận thanh toán thành công cho khoản thu này.'
+        );
     }
 
     /**

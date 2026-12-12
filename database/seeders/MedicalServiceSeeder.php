@@ -84,5 +84,32 @@ class MedicalServiceSeeder extends Seeder
                 'medical_service_id' => DB::table('medical_services')->where('service_code', $code)->value('id'),
             ], ['created_at' => now(), 'updated_at' => now()]);
         }
+
+        foreach (config('service_devices.service_profiles', []) as $serviceCode => $profile) {
+            DB::table('medical_services')->where('service_code', $serviceCode)
+                ->where(fn ($query) => $query->whereNull('device_profile')->orWhere('device_profile', '!=', $profile))
+                ->update(['device_profile' => $profile, 'updated_at' => now()]);
+        }
+
+        $specialtyAssignments = [
+            'CKTM' => ['DVTDCN001', 'DVTDCN005', 'DVSA002'],
+            'CKTMH' => ['DVTDCN002', 'DVNS003', 'DVTT001', 'DVTT002', 'DVTT004'],
+            'CKTH' => ['DVNS001', 'DVNS002'],
+        ];
+        foreach ($specialtyAssignments as $specialtyCode => $serviceCodes) {
+            $specialtyId = DB::table('specialties')->where('specialty_code', $specialtyCode)->value('id');
+            foreach ($serviceCodes as $serviceCode) {
+                $serviceId = DB::table('medical_services')->where('service_code', $serviceCode)->value('id');
+                if (! $specialtyId || ! $serviceId || DB::table('medical_service_specialties')->where('medical_service_id', $serviceId)->exists()) {
+                    continue;
+                }
+                DB::table('medical_service_specialties')->insert([
+                    'medical_service_id' => $serviceId,
+                    'specialty_id' => $specialtyId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
     }
 }

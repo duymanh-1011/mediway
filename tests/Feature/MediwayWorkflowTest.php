@@ -213,13 +213,45 @@ class MediwayWorkflowTest extends TestCase
     {
         $visit = MedicalVisit::where('visit_code', 'LK000004')->firstOrFail();
         $visit->update(['visit_status_id' => VisitStatus::where('name', 'WAITING_FOR_SERVICE')->value('id')]);
+        $visit->queues()->whereHas('status', fn ($status) => $status->whereIn('name', ['WAITING', 'CALLED', 'SKIPPED', 'IN_SERVICE']))
+            ->update(['queue_status_id' => QueueStatus::where('name', 'COMPLETED')->value('id'), 'completed_at' => now()]);
         $queue = ExaminationRoomQueue::create([
-            'medical_visit_id' => $visit->id, 'queue_status_id' => QueueStatus::where('name', 'CALLED')->value('id'),
-            'queue_number' => 99, 'queue_type' => 'RETURN_AFTER_SERVICE', 'queued_at' => now(), 'call_count' => 1,
+            'medical_visit_id' => $visit->id, 'queue_status_id' => QueueStatus::where('name', 'WAITING')->value('id'),
+            'queue_number' => 99, 'queue_type' => 'RETURN_AFTER_SERVICE', 'queued_at' => now(), 'call_count' => 0,
         ]);
+        $this->post(route('admin.queues.call', $queue))->assertSessionHasErrors('queue');
+        $this->assertSame('WAITING', $queue->fresh()->status->name);
+        $queue->update(['queue_status_id' => QueueStatus::where('name', 'CALLED')->value('id'), 'call_count' => 1]);
         $this->post(route('admin.queues.start-service', $queue));
         $this->assertSame('CALLED', $queue->fresh()->status->name);
         $this->assertSame('WAITING_FOR_SERVICE', $visit->fresh()->status->name);
+    }
+
+    public function test_admin_queue_includes_yesterdays_open_return_and_hides_inactive_entries(): void
+    {
+        $visit = MedicalVisit::where('visit_code', 'LK000004')->firstOrFail();
+        $returnQueue = $visit->queues()->sole();
+        $returnQueue->update([
+            'queue_status_id' => QueueStatus::where('name', 'WAITING')->value('id'),
+            'queue_number' => 6,
+            'queue_type' => 'RETURN_AFTER_SERVICE',
+            'queued_at' => Carbon::parse('2026-10-18 09:00:00'),
+            'called_at' => null,
+            'service_started_at' => null,
+            'completed_at' => null,
+            'call_count' => 0,
+        ]);
+        $visit->update(['reception_queue_number' => 6]);
+
+        $inactiveVisit = MedicalVisit::where('visit_code', 'LK000005')->firstOrFail();
+        $inactiveVisit->update(['visit_status_id' => VisitStatus::where('name', 'INACTIVE')->value('id')]);
+        $inactiveQueue = $inactiveVisit->queues()->sole();
+        $inactiveQueue->update(['queue_status_id' => QueueStatus::where('name', 'INACTIVE')->value('id')]);
+
+        $this->get(route('admin.queues.index'))->assertOk()
+            ->assertViewHas('queues', fn ($queues) => $queues->getCollection()->contains('id', $returnQueue->id)
+                && ! $queues->getCollection()->contains('id', $inactiveQueue->id))
+            ->assertViewHas('queueStatuses', fn ($statuses) => ! $statuses->contains('name', 'INACTIVE'));
     }
 
     public function test_service_execution_uses_permission_flag_instead_of_paid_code(): void

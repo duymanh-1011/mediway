@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminLookup;
+use App\Models\Disease;
 use App\Models\Doctor;
 use App\Models\Specialty;
 use Illuminate\Http\JsonResponse;
@@ -25,7 +26,13 @@ class LookupController extends Controller
         $term = trim($data['q'] ?? '');
         $query = $model::query()
             ->when(($data['scope'] ?? 'all') === 'active', fn ($q) => $q->where('status', 'ACTIVE'))
-            ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where($name, 'like', '%'.$term.'%')->orWhere($code, 'like', '%'.$term.'%')))
+            ->when($term !== '', fn ($q) => $q->where(function ($matches) use ($name, $code, $term, $model): void {
+                $matches->where($name, 'like', '%'.$term.'%')->orWhere($code, 'like', '%'.$term.'%');
+                if ($model === Disease::class) {
+                    $matches->orWhere('alternative_name', 'like', '%'.$term.'%')
+                        ->orWhere('common_symptoms', 'like', '%'.$term.'%');
+                }
+            }))
             ->orderBy($name)->orderBy('id');
         if ($model === Doctor::class) {
             $query->with('specialty')->when(! empty($data['specialty_id']), fn ($q) => $q->forSpecialty((int) $data['specialty_id']));

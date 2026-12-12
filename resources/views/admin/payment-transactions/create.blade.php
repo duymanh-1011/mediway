@@ -26,6 +26,12 @@
 
         $order =
             $serviceItem?->serviceOrder;
+
+        $selectedServiceIds = array_map('intval', (array) old('payable_ids', [$payable->id]));
+        $selectedServicePayables = $isService
+            ? $servicePayables->whereIn('id', $selectedServiceIds)->whereNotIn('id', $reservedPayableIds)->values()
+            : collect();
+        $selectedServiceTotal = $selectedServicePayables->sum('amount');
     @endphp
 
 
@@ -147,7 +153,7 @@
             <div class="detail-row">
 
                 <span>
-                    Số tiền
+                    {{ $isService ? 'Số tiền của dịch vụ này' : 'Số tiền' }}
                 </span>
 
                 <strong class="payment-amount">
@@ -241,10 +247,52 @@
 
         @csrf
 
+        @if ($isService)
+            <input type="hidden" name="selection_submitted" value="1">
+        @endif
+
 
         <h3 class="section-title">
             Thông tin thanh toán
         </h3>
+
+        @if ($activeQr)
+            <div class="payment-warning" role="status">
+                Lượt khám đang có phiếu QR chờ xử lý.
+                <a href="{{ route('admin.payments.qr.show', $activeQr) }}">Mở phiếu QR</a>
+            </div>
+        @endif
+
+        @if ($isService)
+            <fieldset class="admin-service-payment-selection">
+                <legend>Chọn dịch vụ cần thanh toán</legend>
+                @if ($servicePayables->count() > 1 && $servicePayables->whereNotIn('id', $reservedPayableIds)->count() <= 100)
+                    <label class="admin-service-payment-select-all">
+                        <input type="checkbox" data-admin-service-select-all>
+                        Chọn tất cả dịch vụ có thể thu
+                    </label>
+                @elseif ($servicePayables->count() > 100)
+                    <p class="form-help">Mỗi lần thanh toán có thể chọn tối đa 100 dịch vụ.</p>
+                @endif
+                <div class="admin-service-payment-list">
+                    @forelse ($servicePayables as $servicePayable)
+                        @php($reserved = in_array((int) $servicePayable->id, $reservedPayableIds, true))
+                        <label class="admin-service-payment-option">
+                            <input type="checkbox" name="payable_ids[]" value="{{ $servicePayable->id }}"
+                                data-admin-service-item data-amount="{{ $servicePayable->amount }}"
+                                @checked($selectedServicePayables->contains('id', $servicePayable->id))
+                                @disabled($reserved)>
+                            <span><strong>{{ $servicePayable->displayContent() }}</strong>
+                                <small>{{ $servicePayable->payable_code }}@if ($reserved) · Đang có trong phiếu QR @endif</small></span>
+                            <strong>{{ number_format((float) $servicePayable->amount, 0, ',', '.') }} đ</strong>
+                        </label>
+                    @empty
+                        <p class="form-help">Không còn khoản phí dịch vụ nào có thể thanh toán.</p>
+                    @endforelse
+                </div>
+                @error('payable_ids')<div class="field-error">{{ $message }}</div>@enderror
+            </fieldset>
+        @endif
 
 
         <div class="form-grid">
@@ -278,7 +326,7 @@
                         Tiền mặt
                     </option>
 
-                    @if(\App\Services\QrPaymentService::driver() && \App\Models\QrPayment::supports($payable))
+                    @if ($qrAvailable)
                         <option value="QR" @selected(old('payment_method') === 'QR')>Chuyển khoản QR</option>
                     @endif
 
@@ -290,25 +338,19 @@
 
             <div class="form-group">
 
-                <label>
-                    Số tiền thanh toán
-                </label>
+                <label for="admin-payment-total">{{ $isService ? 'Tổng tiền dịch vụ đã chọn' : 'Số tiền thanh toán' }}</label>
 
                 <input
                     type="text"
                     class="form-control"
-                    value="{{ number_format(
-                        (float) $payable->amount,
-                        0,
-                        ',',
-                        '.'
-                    ) }} đ"
+                    id="admin-payment-total"
+                    value="{{ number_format((float) ($isService ? $selectedServiceTotal : $payable->amount), 0, ',', '.') }} đ"
+                    data-admin-payment-total
                     readonly
                 >
 
                 <div class="form-help">
-                    Số tiền được lấy trực tiếp từ khoản phải thu,
-                    không thể thay đổi tại màn hình này.
+                    {{ $isService ? 'Tổng tiền được tính từ các dịch vụ đã chọn.' : 'Số tiền được lấy trực tiếp từ khoản phải thu, không thể thay đổi tại màn hình này.' }}
                 </div>
 
             </div>
@@ -433,6 +475,7 @@
             <button
                 type="submit"
                 class="admin-btn admin-btn-primary"
+                @disabled($isService && $selectedServicePayables->isEmpty())
             >
                 Tiếp tục thanh toán
             </button>
@@ -440,6 +483,40 @@
         </div>
 
     </form>
+
+    @if ($isService)
+        <script>
+            (() => {
+                const form = document.querySelector('.payment-form-card');
+                const items = [...form.querySelectorAll('[data-admin-service-item]')];
+                const selectAll = form.querySelector('[data-admin-service-select-all]');
+                const total = form.querySelector('[data-admin-payment-total]');
+                const submit = form.querySelector('[type="submit"]');
+                const confirmation = form.querySelector('[name="confirm_payment"]');
+                const money = new Intl.NumberFormat('vi-VN');
+
+                const refreshSelection = () => {
+                    const selected = items.filter(item => item.checked);
+                    const amount = selected.reduce((sum, item) => sum + Number(item.dataset.amount || 0), 0);
+                    total.value = `${money.format(amount)} đ`;
+                    submit.disabled = selected.length === 0;
+                    if (selectAll) {
+                        const selectable = items.filter(item => !item.disabled);
+                        selectAll.checked = selectable.length > 0 && selectable.every(item => item.checked);
+                        selectAll.indeterminate = selectable.some(item => item.checked) && !selectAll.checked;
+                    }
+                    if (confirmation) confirmation.checked = false;
+                };
+
+                items.forEach(item => item.addEventListener('change', refreshSelection));
+                selectAll?.addEventListener('change', () => {
+                    items.filter(item => !item.disabled).forEach(item => item.checked = selectAll.checked);
+                    refreshSelection();
+                });
+                refreshSelection();
+            })();
+        </script>
+    @endif
 
     <script>
         const method = document.querySelector('#payment_method');

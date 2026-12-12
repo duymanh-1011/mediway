@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreMedicalServiceRequest;
 use App\Http\Requests\Admin\UpdateMedicalServiceRequest;
 use App\Models\MedicalService;
 use App\Models\ServiceGroup;
+use App\Models\Specialty;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class MedicalServiceController extends Controller
         $status = $filters['status'] ?? null;
         $minPrice = $filters['min_price'] ?? null;
         $maxPrice = $filters['max_price'] ?? null;
-        $medicalServices = MedicalService::query()->with(['serviceGroups', 'resultTemplates'])
+        $medicalServices = MedicalService::query()->with(['serviceGroups', 'resultTemplates', 'specialties'])
             ->when($keyword !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('service_code', 'like', "%{$keyword}%")->orWhere('name', 'like', "%{$keyword}%")))
             ->when($serviceGroupId, fn ($q) => $q->whereHas('serviceGroups', fn ($q) => $q->whereKey($serviceGroupId)))
@@ -49,21 +50,26 @@ class MedicalServiceController extends Controller
     {
         $request->validate(['group_id' => ['nullable', 'integer', 'exists:service_groups,id']]);
         $serviceGroups = ServiceGroup::where('status', 'ACTIVE')->orderBy('display_order')->orderBy('name')->get();
+        $specialties = Specialty::where('status', 'ACTIVE')->orderBy('name')->get();
+        $deviceProfiles = config('service_devices.profiles', []);
+        $selectedSpecialtyIds = [];
         $originGroup = $serviceGroups->firstWhere('id', $request->integer('group_id'));
         $selectedGroupIds = $originGroup ? [$originGroup->id] : [];
 
-        return view('admin.medical-services.create', compact('serviceGroups', 'selectedGroupIds', 'originGroup'));
+        return view('admin.medical-services.create', compact('serviceGroups', 'selectedGroupIds', 'originGroup', 'specialties', 'selectedSpecialtyIds', 'deviceProfiles'));
     }
 
     public function store(StoreMedicalServiceRequest $request): RedirectResponse
     {
         $data = $request->validated();
         $groupIds = $data['service_group_ids'];
-        unset($data['service_group_ids']);
-        $medicalService = DB::transaction(function () use ($data, $groupIds) {
+        $specialtyIds = $data['specialty_ids'] ?? [];
+        unset($data['service_group_ids'], $data['specialty_ids']);
+        $medicalService = DB::transaction(function () use ($data, $groupIds, $specialtyIds) {
             $this->ensureNameAvailable($data['name']);
             $service = MedicalService::create($data);
             $service->serviceGroups()->sync($groupIds);
+            $service->specialties()->sync($specialtyIds);
 
             return $service;
         });
@@ -74,7 +80,7 @@ class MedicalServiceController extends Controller
 
     public function show(Request $request, MedicalService $medicalService): View
     {
-        $medicalService->load(['serviceGroups', 'resultTemplates']);
+        $medicalService->load(['serviceGroups', 'resultTemplates', 'specialties']);
         $serviceOrderItemCount = $medicalService->serviceOrderItems()->count();
         $orderedValue = $medicalService->serviceOrderItems()->sum('price_at_order');
         $recentOrderItems = DB::table('service_order_items')
@@ -95,25 +101,33 @@ class MedicalServiceController extends Controller
 
     public function edit(Request $request, MedicalService $medicalService): View
     {
-        $medicalService->load(['serviceGroups', 'resultTemplates']);
+        $medicalService->load(['serviceGroups', 'resultTemplates', 'specialties']);
         $serviceGroups = ServiceGroup::where('status', 'ACTIVE')
             ->orWhereHas('medicalServices', fn ($q) => $q->whereKey($medicalService->id))
             ->orderBy('display_order')->orderBy('name')->get();
+        $specialties = Specialty::orderBy('name')->get();
+        $deviceProfiles = config('service_devices.profiles', []);
+        $selectedSpecialtyIds = $medicalService->specialties->modelKeys();
         $groupContext = $this->groupContext($request, $medicalService->serviceGroups->modelKeys());
 
-        return view('admin.medical-services.edit', compact('medicalService', 'serviceGroups', 'groupContext'));
+        return view('admin.medical-services.edit', compact('medicalService', 'serviceGroups', 'groupContext', 'specialties', 'selectedSpecialtyIds', 'deviceProfiles'));
     }
 
     public function update(UpdateMedicalServiceRequest $request, MedicalService $medicalService): RedirectResponse
     {
         $data = $request->validated();
         $groupIds = $data['service_group_ids'];
-        unset($data['service_group_ids']);
-        DB::transaction(function () use ($medicalService, $data, $groupIds) {
+        $specialtyIds = $data['specialty_ids'] ?? [];
+        $syncSpecialties = $request->boolean('sync_specialty_ids') || array_key_exists('specialty_ids', $data);
+        unset($data['service_group_ids'], $data['specialty_ids'], $data['sync_specialty_ids']);
+        DB::transaction(function () use ($medicalService, $data, $groupIds, $specialtyIds, $syncSpecialties) {
             $this->ensureNameAvailable($data['name'], $medicalService);
             $service = MedicalService::whereKey($medicalService->id)->lockForUpdate()->firstOrFail();
             $service->update($data);
             $service->serviceGroups()->sync($groupIds);
+            if ($syncSpecialties) {
+                $service->specialties()->sync($specialtyIds);
+            }
         });
 
         return to_route('admin.medical-services.show', [$medicalService, ...$this->groupContext($request, $groupIds)])

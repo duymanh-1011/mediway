@@ -3,11 +3,33 @@ import './walk-in-reception.js';
 import { initializeServiceOrderPicker } from './service-order-picker.js';
 import { initializeSimulatedServiceDevice } from './simulated-service-device.js';
 import { initializeDoctorMedicineFilter } from './doctor-medicine-filter.js';
+import { normalizeLookup } from './admin-lookups.js';
 
 initializeResponsiveTables('.f08 table[data-mobile-records]');
 initializeServiceOrderPicker();
 initializeSimulatedServiceDevice();
 initializeDoctorMedicineFilter();
+
+document.querySelectorAll('[data-disease-search]').forEach((lookup) => {
+    const input = lookup.querySelector('[data-disease-search-input]');
+    const select = lookup.querySelector('[data-disease-search-options]');
+    const message = lookup.querySelector('[data-disease-search-message]');
+    if (!input || !select) return;
+    const options = [...select.options].filter((option) => option.value !== '');
+    const update = () => {
+        const needle = normalizeLookup(input.value);
+        let matches = 0;
+        options.forEach((option) => {
+            const text = normalizeLookup(option.textContent + ' ' + (option.dataset.search || ''));
+            const matched = !needle || text.includes(needle) || option.value === select.value;
+            option.hidden = !matched;
+            if (matched) matches++;
+        });
+        if (message) message.textContent = needle && matches === 0 ? 'Không tìm thấy bệnh phù hợp.' : needle ? 'Có ' + matches + ' kết quả phù hợp.' : '';
+    };
+    input.addEventListener('input', update);
+    update();
+});
 
 document.querySelectorAll('[data-workspace-dialog]').forEach((button) => {
     const dialog = document.getElementById(button.dataset.workspaceDialog);

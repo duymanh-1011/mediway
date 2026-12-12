@@ -1205,6 +1205,14 @@ span[aria-current] { border-color: var(--primary); background: var(--primary); c
     body[data-admin-page="payment-transactions-create"] .detail-row span { color: #64748b; }
     body[data-admin-page="payment-transactions-create"] .payment-amount { color: #15803d; font-size: 18px; }
     body[data-admin-page="payment-transactions-create"] .payment-form-card { margin-top: 20px; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-selection { min-width: 0; margin: 0 0 20px; padding: 14px; border: 1px solid #e2e8f0; border-radius: 10px; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-selection legend { padding: 0 6px; font-weight: 700; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-list { display: grid; gap: 8px; margin-top: 10px; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-option:has(input:disabled) { color: #64748b; background: #f8fafc; cursor: not-allowed; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-option small { display: block; margin-top: 3px; color: #64748b; font-weight: 400; }
+    body[data-admin-page="payment-transactions-create"] .admin-service-payment-select-all { display: flex !important; gap: 8px; align-items: center; margin: 8px 0 0 !important; font-weight: 500 !important; cursor: pointer; }
+    body[data-admin-page="payment-transactions-create"] .payment-form-card [type="submit"]:disabled { opacity: .55; cursor: not-allowed; }
     body[data-admin-page="payment-transactions-create"] .form-group label { display: block; margin-bottom: 7px; font-weight: 700; }
     body[data-admin-page="payment-transactions-create"] .form-help { margin-top: 6px; color: #64748b; font-size: var(--admin-font-small); }
     body[data-admin-page="payment-transactions-create"] .section-field { margin-top: 18px; }

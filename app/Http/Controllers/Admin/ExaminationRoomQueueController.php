@@ -10,6 +10,7 @@ use App\Models\MedicalVisit;
 use App\Models\QueueStatus;
 use App\Models\ServiceOrderItem;
 use App\Models\VisitStatus;
+use App\Services\Doctor\ExaminationQueueWorkflow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,9 +24,16 @@ class ExaminationRoomQueueController extends Controller
         $queueDate = $request->filled('date') ? $request->input('date') : today()->toDateString();
         $query =
             ExaminationRoomQueue::query()
-                ->whereDate('queued_at', $queueDate)
-                ->whereHas('status', fn ($status) => $status->where('name', '!=', 'COMPLETED'))
-                ->whereDoesntHave('medicalVisit.status', fn ($status) => $status->where('name', 'COMPLETED'))
+                ->where(function ($dateQuery) use ($queueDate) {
+                    $dateQuery->whereDate('queued_at', $queueDate);
+                    if ($queueDate === today()->toDateString()) {
+                        $dateQuery->orWhere(fn ($returnQueue) => $returnQueue
+                            ->where('queue_type', 'RETURN_AFTER_SERVICE')
+                            ->whereHas('status', fn ($status) => $status->whereIn('name', ['WAITING', 'CALLED', 'SKIPPED', 'IN_SERVICE'])));
+                    }
+                })
+                ->whereHas('status', fn ($status) => $status->whereNotIn('name', ['COMPLETED', 'INACTIVE']))
+                ->whereDoesntHave('medicalVisit.status', fn ($status) => $status->whereIn('name', ['COMPLETED', 'INACTIVE']))
                 ->with([
                     'status',
                     'medicalVisit.patient',
@@ -179,7 +187,7 @@ class ExaminationRoomQueueController extends Controller
 
         $queueStatuses =
             QueueStatus::query()
-                ->where('name', '!=', 'COMPLETED')
+                ->whereNotIn('name', ['COMPLETED', 'INACTIVE'])
                 ->orderBy('process_order')
                 ->orderBy('id')
                 ->get();
@@ -225,7 +233,8 @@ class ExaminationRoomQueueController extends Controller
     }
 
     public function call(
-        ExaminationRoomQueue $queue
+        ExaminationRoomQueue $queue,
+        ExaminationQueueWorkflow $workflow
     ): RedirectResponse {
         $queue->load('status');
 
@@ -267,19 +276,12 @@ class ExaminationRoomQueueController extends Controller
 
         DB::transaction(function () use (
             $queue,
-            $calledStatus
+            $calledStatus,
+            $workflow
         ) {
             $queue = $this->lockQueue($queue, ['WAITING', 'CALLED', 'SKIPPED']);
-            if ($queue->queue_type === 'INITIAL_EXAM' && ! $queue->medicalVisit->examination_started_at) {
-                $queue->medicalVisit->assertExaminationFeePaid();
-            }
-            $queue->update([
-                'queue_status_id' => $calledStatus->id,
-
-                'called_at' => now(),
-
-                'call_count' => ((int) $queue->call_count) + 1,
-            ]);
+            $workflow->assertSingleOpenQueue($queue);
+            $workflow->callLocked($queue, $calledStatus);
         });
 
         return back()->with(
@@ -289,7 +291,8 @@ class ExaminationRoomQueueController extends Controller
     }
 
     public function startService(
-        ExaminationRoomQueue $queue
+        ExaminationRoomQueue $queue,
+        ExaminationQueueWorkflow $workflow
     ): RedirectResponse {
         $queue->load([
             'status',
@@ -328,10 +331,15 @@ class ExaminationRoomQueueController extends Controller
 
         DB::transaction(function () use (
             $queue,
-            $inServiceStatus
+            $inServiceStatus,
+            $workflow
         ) {
             $queue = $this->lockQueue($queue, ['CALLED']);
             $queue->medicalVisit->assertCanBeginExamination();
+            $workflow->assertSingleOpenQueue($queue);
+            if ($queue->queue_type === 'RETURN_AFTER_SERVICE') {
+                $workflow->assertReturnReady($queue->medicalVisit);
+            }
             $expectedVisitStatuses = $queue->queue_type === 'RETURN_AFTER_SERVICE'
                 ? ['WAITING_FOR_SERVICE']
                 : ['WAITING', 'IN_EXAMINATION'];
@@ -558,7 +566,7 @@ class ExaminationRoomQueueController extends Controller
         if ($queue->medicalVisit->status?->name === 'COMPLETED') {
             throw ValidationException::withMessages(['queue' => 'Lượt khám đã hoàn tất, không thể tiếp tục thao tác hàng đợi.']);
         }
-        if (! in_array($queue->status?->name, $allowed, true) || ! $queue->status?->allows_transition) {
+        if (! in_array($queue->status?->name, $allowed, true) || ! $queue->status?->allows_transition || ! $queue->status?->is_active) {
             throw ValidationException::withMessages(['queue' => 'Hàng đợi đã đổi trạng thái. Vui lòng tải lại trang.']);
         }
 

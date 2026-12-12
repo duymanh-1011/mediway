@@ -193,7 +193,15 @@ th, .group-row, .total-row, .ms-total-row, .medicine-total { background: #f1f5f9
     .print-document-paper .signature-grid { margin-top: 2mm; }
     .print-document-paper .receipt-footer { margin-top: 3mm; padding-top: 1.5mm; font-size: 9pt; }
     .print-facts { gap: 2mm 4mm; }
-    .print-facts { break-inside: avoid; }
+    .print-document-paper { min-height: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+    .print-section, .print-result-details, .print-facts { break-inside: auto; page-break-inside: auto; }
+    .print-facts { display: block; }
+    .print-facts > div { display: inline-grid; width: 49%; margin: 0 0 2mm; vertical-align: top; break-inside: avoid; page-break-inside: avoid; }
+    .print-facts > .print-fact-wide { width: 100%; }
+    .print-result-details { display: block; }
+    .print-table { break-inside: auto; page-break-inside: auto; }
+    .print-table thead { display: table-header-group; }
+    .print-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
     .prescription-table :is(th, td) { padding: 1.5mm; }
     .print-heading, .print-section-head, .prescription-advice h2 { break-after: avoid; }
     .prescription-advice { margin-top: 3mm; }
@@ -226,7 +234,7 @@ th, .group-row, .total-row, .ms-total-row, .medicine-total { background: #f1f5f9
     .reception-slip .print-document-paper { padding: 0; font-size: 9.5pt; }
     .reception-slip .print-document-paper .document-title { padding: 2mm 0 1mm; }
     .reception-slip .print-facts { row-gap: .5mm; break-inside: auto; }
-    .reception-slip .print-facts > div { break-inside: avoid; }
+    .reception-slip .print-facts > div { display: grid; width: 100%; margin-bottom: .5mm; break-inside: avoid; }
     .reception-slip-number, .reception-slip-footer { margin-top: 2mm; }
     .reception-slip-number__value { line-height: .9; }
 }

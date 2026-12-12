@@ -125,6 +125,61 @@ class MedicalVisit extends Model
         return $queued ? 'WAITING_FOR_RETURN' : 'SERVICES_RESOLVED';
     }
 
+    /** Flag long-running clinical work for staff review without cancelling or altering it. */
+    public function needsFollowUp(int $workingDays = 3): bool
+    {
+        if (! in_array($this->status?->name, ['WAITING_FOR_SERVICE', 'RETURNING'], true)) {
+            return false;
+        }
+
+        $dates = collect([$this->checked_in_at]);
+        if ($this->relationLoaded('queues')) {
+            $dates = $dates->merge($this->queues->pluck('updated_at'));
+        } else {
+            $dates->push($this->queues()->max('updated_at'));
+        }
+
+        if ($this->relationLoaded('serviceOrders')) {
+            $items = $this->serviceOrders->flatMap(fn ($order) => $order->items);
+            $hasPerformedWork = $items->contains(fn ($item) => $item->started_at || $item->completed_at || $item->result
+                || in_array($item->serviceStatus?->name, ['PROCESSING', 'COMPLETED'], true));
+            if (! $hasPerformedWork) {
+                return false;
+            }
+            $dates = $dates->merge($items->pluck('updated_at'))
+                ->merge($items->map(fn ($item) => $item->result?->resulted_at));
+        } else {
+            $hasPerformedWork = $this->serviceOrders()->whereHas('items', fn ($items) => $items->performed())->exists();
+            if (! $hasPerformedWork) {
+                return false;
+            }
+            $dates->push(ServiceOrderItem::query()
+                ->whereHas('serviceOrder', fn ($orders) => $orders->where('medical_visit_id', $this->id))
+                ->max('updated_at'));
+            $dates->push(ServiceResult::query()
+                ->whereHas('serviceOrderItem.serviceOrder', fn ($orders) => $orders->where('medical_visit_id', $this->id))
+                ->max('resulted_at'));
+        }
+
+        $lastActivity = $dates->filter()->map(fn ($value) => Carbon::parse($value))->max();
+
+        if (! $lastActivity) {
+            return false;
+        }
+
+        $cursor = $lastActivity->copy()->startOfDay();
+        $today = today()->startOfDay();
+        $elapsedWorkingDays = 0;
+        while ($cursor->lt($today)) {
+            $cursor->addDay();
+            if ($cursor->isWeekday()) {
+                $elapsedWorkingDays++;
+            }
+        }
+
+        return $elapsedWorkingDays >= $workingDays;
+    }
+
     public function assertCanBeginExamination(): void
     {
         if (! $this->examination_started_at) {

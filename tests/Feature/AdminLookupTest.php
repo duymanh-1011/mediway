@@ -32,6 +32,17 @@ class AdminLookupTest extends TestCase
         $this->withoutVite()->get(route('admin.diagnoses.index', ['disease_id' => $last->id]))->assertOk()->assertViewHas('diseases', fn ($options) => $options->count() <= 21 && $options->contains('id', $last->id));
     }
 
+    public function test_disease_lookup_searches_alternative_names_and_symptoms(): void
+    {
+        $disease = Disease::firstOrFail();
+        $disease->update(['alternative_name' => 'Ten Goi Benh Tim Kiem', 'common_symptoms' => 'Trieu chung dau bung']);
+
+        $this->getJson(route('admin.lookups', ['type' => 'diseases', 'q' => 'Ten Goi Benh Tim Kiem']))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('results.0.value', (string) $disease->id);
+        $this->getJson(route('admin.lookups', ['type' => 'diseases', 'q' => 'dau bung']))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('results.0.value', (string) $disease->id);
+    }
+
     public function test_scope_is_applied_to_both_name_and_code_matches(): void
     {
         $disease = Disease::firstOrFail();

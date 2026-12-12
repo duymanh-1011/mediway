@@ -83,7 +83,7 @@ class VisitController extends Controller
         $canComplete = $conclusionLocked && $check['ready'] && $record->status?->allows_transition
             && in_array($record->status?->name, ['IN_EXAMINATION', 'RETURNING'], true);
         $canEditBeforePrescription = $canEdit && ! $prescriptionLocked && ! $conclusionLocked;
-        $diseases = $canEditBeforePrescription ? Disease::where('status', 'ACTIVE')->orderBy('name')->get(['id', 'name', 'disease_code']) : collect();
+        $diseases = $canEditBeforePrescription ? Disease::where('status', 'ACTIVE')->orderBy('name')->get(['id', 'name', 'disease_code', 'alternative_name', 'common_symptoms']) : collect();
         // Chỉ gợi ý hướng xử trí từng được chính bác sĩ ghi nhận.
         $dispositionOptions = $canEdit ? VisitConclusion::where('doctor_id', $doctor->id)
             ->whereNotNull('disposition')->where('disposition', '!=', '')

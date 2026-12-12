@@ -61,7 +61,7 @@ Chạy `npm install`, `npm run build` và `php artisan migrate` để cập nh�
 
 ### Lịch hẹn Patient Portal
 
-Theo cấu hình mặc định, bệnh nhân có thể tự hủy lịch khi còn ít nhất 120 phút trước giờ bắt đầu. Lịch chưa được tiếp nhận và chưa có lượt khám liên kết hết hạn khi đến giờ kết thúc ca làm việc gắn với lịch hẹn. Có thể cấu hình quyền tự hủy và thời hạn bằng `PATIENT_APPOINTMENT_SELF_SERVICE_APPROVED` và `PATIENT_APPOINTMENT_CANCEL_CUTOFF_MINUTES` trong `.env.example`.
+Theo cấu hình mặc định, bệnh nhân có thể tự hủy lịch khi còn ít nhất 120 phút trước giờ bắt đầu. Lịch chưa được tiếp nhận và chưa có lượt khám liên kết sẽ tự hủy sau 15 phút kể từ giờ bắt đầu khung hẹn. Có thể cấu hình quyền tự hủy và thời hạn bằng `PATIENT_APPOINTMENT_SELF_SERVICE_APPROVED` và `PATIENT_APPOINTMENT_CANCEL_CUTOFF_MINUTES` trong `.env.example`.
 
 Để tự hủy chạy tự động, môi trường triển khai phải chạy Laravel scheduler mỗi phút (ví dụ `php artisan schedule:run` mỗi phút; môi trường phát triển có thể dùng `php artisan schedule:work`). Lệnh `php artisan appointments:expire-unattended --dry-run` chỉ đếm ứng viên và không thay đổi lịch. Khi bật scheduler trên dữ liệu thật, lịch đủ điều kiện sẽ được hủy và ghi nhật ký.
 

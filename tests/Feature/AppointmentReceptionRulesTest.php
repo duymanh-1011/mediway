@@ -148,26 +148,26 @@ class AppointmentReceptionRulesTest extends TestCase
         $this->assertSame(1, $appointment->medicalVisit()->count());
     }
 
-    public function test_check_in_after_shift_end_is_rejected_without_creating_visit(): void
+    public function test_check_in_after_fifteen_minute_grace_is_rejected_without_creating_visit(): void
     {
         $appointment = $this->book($this->slot());
-        $this->travelTo(today()->setTime(11, 0));
-        $this->get(route('admin.appointments.show', $appointment))->assertOk()->assertSee('Ca làm việc của bác sĩ đã kết thúc');
+        $this->travelTo(today()->setTime(9, 15));
+        $this->get(route('admin.appointments.show', $appointment))->assertOk()->assertSee('quá thời gian cho phép 15 phút');
         $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasErrors('appointment');
         $this->assertFalse($appointment->medicalVisit()->exists());
         $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
     }
 
-    public function test_late_check_in_is_allowed_before_doctor_shift_ends(): void
+    public function test_late_check_in_is_allowed_until_the_fifteen_minute_grace_expires(): void
     {
         config(['appointments_auto_cancel.enabled' => true]);
         $appointment = $this->book($this->slot());
-        $this->travelTo(today()->setTime(10, 59, 59));
+        $this->travelTo(today()->setTime(9, 14, 59));
         $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasNoErrors();
         $this->assertSame(1, $appointment->medicalVisit()->count());
     }
 
-    public function test_expired_slot_appears_inactive_but_late_patient_can_check_in_during_shift(): void
+    public function test_expired_slot_appears_inactive_and_late_check_in_is_rejected(): void
     {
         $slot = $this->slot();
         $appointment = $this->book($slot);
@@ -178,8 +178,8 @@ class AppointmentReceptionRulesTest extends TestCase
         $this->assertSame('INACTIVE', $slot->fresh()->effectiveStatus());
         $this->assertSame('ACTIVE', $schedule->fresh()->effectiveStatus());
         $this->get(route('admin.doctor-schedules.show', $schedule))->assertOk()->assertSee('Ngừng hoạt động');
-        $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasNoErrors();
-        $this->assertSame(1, $appointment->medicalVisit()->count());
+        $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasErrors('appointment');
+        $this->assertSame(0, $appointment->medicalVisit()->count());
         $this->assertSame('ACTIVE', $slot->fresh()->status);
     }
 
@@ -208,18 +208,18 @@ class AppointmentReceptionRulesTest extends TestCase
         $this->assertFalse($appointment->medicalVisit()->exists());
     }
 
-    public function test_late_label_and_filter_still_allow_same_day_check_in_during_shift(): void
+    public function test_late_label_and_filter_match_the_grace_deadline_and_block_check_in(): void
     {
         $appointment = $this->book($this->slot());
-        $this->travelTo(today()->setTime(9, 29, 59));
+        $this->travelTo(today()->setTime(9, 14, 59));
         $this->assertSame('BOOKED', $appointment->fresh()->displayStatus());
-        $this->travelTo(today()->setTime(9, 30));
+        $this->travelTo(today()->setTime(9, 15));
         $this->assertSame('APPOINTMENT_LATE', $appointment->fresh()->displayStatus());
         $this->get(route('admin.appointments.show', $appointment))->assertOk()->assertSee('Trễ giờ hẹn');
         $this->get(route('admin.appointments.index', ['reception_timing' => 'late_today']))->assertOk()->assertSee($appointment->appointment_code);
-        $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasNoErrors();
-        $this->assertSame('CHECKED_IN', $appointment->fresh()->displayStatus());
-        $this->get(route('admin.appointments.index', ['reception_timing' => 'late_today']))->assertOk()->assertDontSee($appointment->appointment_code);
+        $this->post(route('admin.appointments.check-in', $appointment))->assertSessionHasErrors('appointment');
+        $this->assertSame('BOOKED', $appointment->fresh()->appointmentStatus->name);
+        $this->assertSame('APPOINTMENT_LATE', $appointment->fresh()->displayStatus());
     }
 
     public function test_patient_and_admin_see_the_same_late_status(): void

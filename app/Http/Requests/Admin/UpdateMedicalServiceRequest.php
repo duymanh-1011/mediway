@@ -46,6 +46,15 @@ class UpdateMedicalServiceRequest extends FormRequest
                     ->orWhereIn('id', $medicalService->serviceGroups()->pluck('service_groups.id'))),
             ],
 
+            'specialty_ids' => ['sometimes', 'array'],
+            'specialty_ids.*' => [
+                'required', 'integer', 'distinct',
+                Rule::exists('specialties', 'id')->where(fn ($query) => $query
+                    ->where('status', 'ACTIVE')
+                    ->orWhereIn('id', $medicalService->specialties()->pluck('specialties.id'))),
+            ],
+            'device_profile' => ['nullable', 'string', 'max:60', Rule::in(array_keys(config('service_devices.profiles', [])))],
+
             'name' => [
                 'required',
                 'string',

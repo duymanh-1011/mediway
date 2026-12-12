@@ -88,6 +88,15 @@ class TechnicalServiceController extends Controller
         }
 
         if ($executor instanceof Doctor) {
+            $executor->loadMissing('specialty');
+            if (! $executor->specialty || $executor->specialty->status !== 'ACTIVE') {
+                return $query->whereRaw('1 = 0');
+            }
+            if (! $executor->specialty->is_general) {
+                $query->whereHas('medicalService.specialties', fn (Builder $specialties) => $specialties
+                    ->whereKey($executor->specialty_id));
+            }
+
             return $query->where(fn (Builder $items) => $items->where('performed_by_doctor_id', $executor->id)
                 ->orWhere(fn (Builder $legacy) => $legacy->whereNull('performed_by_doctor_id')
                     ->where(fn (Builder $assigned) => $assigned->whereNull('performed_by_employee_id')
@@ -140,11 +149,23 @@ class TechnicalServiceController extends Controller
     {
         $employee = $this->executor($request);
         $shortcutGroups = $this->shortcutGroups($request);
-        $withCurrentOrders = fn ($services) => $services->withCount([
-            'serviceOrderItems as current_order_count' => fn (Builder $items) => $this->constrainToExecutor($items, $employee)->unresolved()
-                ->whereDoesntHave('serviceOrder.medicalVisit.status', fn ($q) => $q->where('name', 'INACTIVE'))
-                ->whereDoesntHave('serviceOrder', fn ($order) => $order->where('status', 'CANCELLED')),
-        ])->orderBy('medical_services.display_order')->orderBy('medical_services.name');
+        $withCurrentOrders = function ($services) use ($employee) {
+            if ($employee instanceof Doctor) {
+                $employee->loadMissing('specialty');
+                if (! $employee->specialty || $employee->specialty->status !== 'ACTIVE') {
+                    $services->whereRaw('1 = 0');
+                } elseif (! $employee->specialty->is_general) {
+                    $services->whereHas('specialties', fn (Builder $specialties) => $specialties
+                        ->whereKey($employee->specialty_id));
+                }
+            }
+
+            return $services->withCount([
+                'serviceOrderItems as current_order_count' => fn (Builder $items) => $this->constrainToExecutor($items, $employee)->unresolved()
+                    ->whereDoesntHave('serviceOrder.medicalVisit.status', fn ($q) => $q->where('name', 'INACTIVE'))
+                    ->whereDoesntHave('serviceOrder', fn ($order) => $order->where('status', 'CANCELLED')),
+            ])->orderBy('medical_services.display_order')->orderBy('medical_services.name');
+        };
 
         $groups = ServiceGroup::query()
             ->when($shortcutGroups, fn ($groups) => $groups->whereIn('service_group_code', $shortcutGroups))
@@ -203,6 +224,12 @@ class TechnicalServiceController extends Controller
         $groupName = $groupRecord?->name ?? 'Chưa phân nhóm';
         $service = ($groupRecord?->medicalServices() ?? MedicalService::whereDoesntHave('serviceGroups'))
             ->where('medical_services.service_code', $service)->firstOrFail();
+        if ($employee instanceof Doctor) {
+            $employee->loadMissing('specialty');
+            abort_unless($employee->specialty?->status === 'ACTIVE'
+                && ($employee->specialty->is_general
+                    || $service->specialties()->whereKey($employee->specialty_id)->exists()), 404);
+        }
         $search = new SessionSearch($request, $routePrefix);
         $urlFilters = [...$request->validate($this->orderFilterRules()), ...$search->navigation()];
         $routeParameters = ['group' => $group, 'service' => $service->service_code];

@@ -142,7 +142,7 @@ class AppointmentController extends Controller
             } else {
                 $query->whereDate('appointment_date', today()->toDateString())
                     ->whereHas('appointmentTimeSlot', fn ($slot) => $slot->whereTime(
-                        'end_time', '<=', now()->format('H:i:s')
+                        'start_time', '<=', now()->subMinutes(Appointment::NO_SHOW_GRACE_MINUTES)->format('H:i:s')
                     ));
             }
         }

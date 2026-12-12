@@ -586,7 +586,14 @@ class DefenseDatasetSeeder extends Seeder
             }
 
             $code = 'DV9'.str_pad((string) ($index + 1), 6, '0', STR_PAD_LEFT);
-            if (DB::table('medical_services')->where('service_code', $code)->exists()) {
+            $deviceProfile = config('service_devices.service_profiles.'.$code);
+            $existing = DB::table('medical_services')->where('service_code', $code)->first(['id', 'device_profile']);
+            if ($existing) {
+                if ($deviceProfile && $existing->device_profile !== $deviceProfile) {
+                    DB::table('medical_services')->where('id', $existing->id)->update([
+                        'device_profile' => $deviceProfile, 'updated_at' => now(),
+                    ]);
+                }
                 continue;
             }
             if (DB::table('medical_services')->where('name', $name)->exists()) {
@@ -604,6 +611,7 @@ class DefenseDatasetSeeder extends Seeder
                 'precautions' => null,
                 'display_order' => 500 + $index + 1,
                 'status' => 'ACTIVE',
+                'device_profile' => $deviceProfile,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

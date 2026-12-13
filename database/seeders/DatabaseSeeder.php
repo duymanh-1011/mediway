@@ -48,5 +48,7 @@ class DatabaseSeeder extends Seeder
         if ($includeExtraAccounts && app()->environment('local')) {
             $this->call([DefenseDatasetSeeder::class, DefenseWorkflowSeeder::class]);
         }
+
+        $this->call(MedicalServiceAssignmentSeeder::class);
     }
 }

@@ -392,14 +392,14 @@
 </div>
 
 <div class="form-group">
-    <label for="device_profile" class="form-label">Hồ sơ thiết bị mô phỏng</label>
+    <label for="device_profile" class="form-label">Thiết bị phân tích và ghi nhận kết quả</label>
     <select id="device_profile" name="device_profile" class="form-control">
         <option value="">Không cấu hình dữ liệu máy</option>
         @foreach ($deviceProfiles as $profileCode => $profileName)
             <option value="{{ $profileCode }}" @selected(old('device_profile', $medicalService->device_profile ?? '') === $profileCode)>{{ $profileName }} · {{ $profileCode }}</option>
         @endforeach
     </select>
-    <small>Chỉ dùng dữ liệu mô phỏng trong môi trường cho phép; không kết nối thiết bị y tế thật.</small>
+    <small>Chọn thiết bị hoặc hệ thống tương ứng với dịch vụ; đối chiếu dữ liệu nhận được trước khi lưu.</small>
     @error('device_profile')<div class="field-error">{{ \App\Models\AdminDisplay::text($message) }}</div>@enderror
 </div>
 

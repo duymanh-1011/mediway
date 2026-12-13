@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\MedicalServiceSpecialtyAssignments;
 use App\Support\ServiceResultFormFields;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -553,6 +554,7 @@ class DefenseDatasetSeeder extends Seeder
             ]);
         }
         $groupIds = DB::table('service_groups')->pluck('id', 'service_group_code')->all();
+        $specialtyIds = DB::table('specialties')->pluck('id', 'specialty_code')->all();
         $specs = $this->serviceCatalog();
         $templates = $this->resultTemplates();
         $templateIds = [];
@@ -594,6 +596,7 @@ class DefenseDatasetSeeder extends Seeder
                         'device_profile' => $deviceProfile, 'updated_at' => now(),
                     ]);
                 }
+                $this->syncServiceSpecialties((int) $existing->id, $code, $name, $specialtyIds);
                 continue;
             }
             if (DB::table('medical_services')->where('name', $name)->exists()) {
@@ -628,7 +631,17 @@ class DefenseDatasetSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            $this->syncServiceSpecialties((int) $serviceId, $code, $name, $specialtyIds);
             $this->inserted += 3;
+        }
+
+        // Extend the base catalog mappings with specialties created by this local dataset.
+        foreach (MedicalServiceSpecialtyAssignments::baseServiceAssignments() as $serviceCode => $specialtyCodes) {
+            $serviceId = DB::table('medical_services')->where('service_code', $serviceCode)->value('id');
+            if (! $serviceId) {
+                throw new RuntimeException("Thiếu dịch vụ {$serviceCode}; không thể gán chuyên khoa.");
+            }
+            $this->insertSpecialtyLinks((int) $serviceId, $specialtyCodes, $specialtyIds, $serviceCode);
         }
 
         // Assign templates to the original catalog by exact service code.
@@ -652,6 +665,32 @@ class DefenseDatasetSeeder extends Seeder
                 'updated_at' => now(),
             ]);
             $this->inserted++;
+        }
+    }
+
+    private function syncServiceSpecialties(int $serviceId, string $serviceCode, string $serviceName, array $specialtyIds): void
+    {
+        $specialtyCodes = MedicalServiceSpecialtyAssignments::forSeededService($serviceCode, $serviceName);
+        if ($specialtyCodes === []) {
+            throw new RuntimeException("Chưa khai báo chuyên khoa mặc định cho dịch vụ {$serviceCode} - {$serviceName}.");
+        }
+
+        $this->insertSpecialtyLinks($serviceId, $specialtyCodes, $specialtyIds, $serviceCode);
+    }
+
+    private function insertSpecialtyLinks(int $serviceId, array $specialtyCodes, array $specialtyIds, string $serviceCode): void
+    {
+        foreach ($specialtyCodes as $specialtyCode) {
+            if (! isset($specialtyIds[$specialtyCode])) {
+                throw new RuntimeException("Thiếu chuyên khoa {$specialtyCode}; không thể gán dịch vụ {$serviceCode}.");
+            }
+
+            DB::table('medical_service_specialties')->insertOrIgnore([
+                'medical_service_id' => $serviceId,
+                'specialty_id' => $specialtyIds[$specialtyCode],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
     }
 

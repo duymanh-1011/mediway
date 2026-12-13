@@ -73,7 +73,7 @@ class ServiceCatalogTest extends TestCase
         $this->assertSame([$specialty->id], $service->specialties->modelKeys());
         $this->get(route('admin.medical-services.edit', $service))
             ->assertOk()->assertSee('Chuyên khoa được phép thực hiện')
-            ->assertSee('Hồ sơ thiết bị mô phỏng');
+            ->assertSee('Thiết bị phân tích và ghi nhận kết quả');
     }
 
     public function test_assignment_preserves_other_groups_and_is_idempotent(): void

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\MedicalServiceSpecialtyAssignments;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -91,19 +92,17 @@ class MedicalServiceSeeder extends Seeder
                 ->update(['device_profile' => $profile, 'updated_at' => now()]);
         }
 
-        $specialtyAssignments = [
-            'CKTM' => ['DVTDCN001', 'DVTDCN005', 'DVSA002'],
-            'CKTMH' => ['DVTDCN002', 'DVNS003', 'DVTT001', 'DVTT002', 'DVTT004'],
-            'CKTH' => ['DVNS001', 'DVNS002'],
-        ];
-        foreach ($specialtyAssignments as $specialtyCode => $serviceCodes) {
-            $specialtyId = DB::table('specialties')->where('specialty_code', $specialtyCode)->value('id');
-            foreach ($serviceCodes as $serviceCode) {
-                $serviceId = DB::table('medical_services')->where('service_code', $serviceCode)->value('id');
-                if (! $specialtyId || ! $serviceId || DB::table('medical_service_specialties')->where('medical_service_id', $serviceId)->exists()) {
+        $specialtyIds = DB::table('specialties')->pluck('id', 'specialty_code')->all();
+        foreach (MedicalServiceSpecialtyAssignments::baseServiceAssignments() as $serviceCode => $specialtyCodes) {
+            $serviceId = DB::table('medical_services')->where('service_code', $serviceCode)->value('id');
+            foreach ($specialtyCodes as $specialtyCode) {
+                $specialtyId = $specialtyIds[$specialtyCode] ?? null;
+                if (! $serviceId || ! $specialtyId) {
+                    // Some specialties are added by the local extended dataset seeder.
                     continue;
                 }
-                DB::table('medical_service_specialties')->insert([
+
+                DB::table('medical_service_specialties')->insertOrIgnore([
                     'medical_service_id' => $serviceId,
                     'specialty_id' => $specialtyId,
                     'created_at' => now(),

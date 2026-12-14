@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ExaminationRoomQueue;
 use App\Models\MedicalVisit;
+use App\Models\MedicalService;
 use App\Models\Payable;
 use App\Models\PaymentStatus;
 use App\Models\QueueStatus;
@@ -12,13 +13,22 @@ use Illuminate\Validation\ValidationException;
 
 class ExaminationFeeService
 {
+    public function currentAmount(): int
+    {
+        $amount = MedicalService::query()
+            ->where('service_code', MedicalService::EXAMINATION_FEE_CODE)
+            ->value('price');
+
+        return (int) round((float) ($amount ?? config('patient_appointments.examination_fee', 300000)));
+    }
+
     public function createForVisit(MedicalVisit $visit): Payable
     {
         $unpaid = PaymentStatus::where('name', 'UNPAID')->where('is_active', true)->first();
         if (! $unpaid) throw ValidationException::withMessages(['appointment' => 'Chưa cấu hình trạng thái chưa thanh toán.']);
         return Payable::create(['payable_code' => 'PT'.strtoupper(Str::random(20)), 'medical_visit_id' => $visit->id,
             'service_order_item_id' => null, 'payment_type' => 'EXAMINATION_FEE', 'description' => 'Phí khám bệnh',
-            'amount' => config('patient_appointments.examination_fee'), 'payment_status_id' => $unpaid->id, 'generated_at' => now()]);
+            'amount' => $this->currentAmount(), 'payment_status_id' => $unpaid->id, 'generated_at' => now()]);
     }
 
     /** Call after marking the fee paid, while holding the visit lock. */

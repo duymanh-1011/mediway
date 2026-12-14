@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             ExaminationRoomSeeder::class,
             ServiceGroupSeeder::class,
             MedicalServiceSeeder::class,
+            ExaminationFeeSeeder::class,
             ServiceResultTemplateSeeder::class,
             DiseaseGroupSeeder::class,
             DiseaseSeeder::class,

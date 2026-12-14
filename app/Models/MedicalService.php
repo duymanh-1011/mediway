@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MedicalService extends Model
 {
+    public const EXAMINATION_FEE_CODE = 'EXAM_FEE';
+
     protected $fillable = [
         'service_code',
         'device_profile',

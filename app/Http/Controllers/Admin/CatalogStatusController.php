@@ -30,6 +30,11 @@ class CatalogStatusController extends Controller
         $data = $request->validate(['status' => ['required', 'in:ACTIVE,INACTIVE']]);
         $record = DB::transaction(function () use ($catalog, $id, $data): Model {
             $record = self::CATALOGS[$catalog]::whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_if(
+                $catalog === 'medical-services'
+                    && $record->getAttribute('service_code') === MedicalService::EXAMINATION_FEE_CODE,
+                404
+            );
             $record->update($data);
 
             return $record;

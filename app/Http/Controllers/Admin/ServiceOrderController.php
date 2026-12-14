@@ -144,6 +144,7 @@ class ServiceOrderController extends Controller
                 'status',
                 'ACTIVE'
             )
+            ->where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)
             ->with('serviceGroups')
             ->orderBy('display_order')
             ->orderBy('name')
@@ -236,6 +237,7 @@ class ServiceOrderController extends Controller
                 'status',
                 'ACTIVE'
             )
+            ->where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)
             ->get()
             ->keyBy('id');
 

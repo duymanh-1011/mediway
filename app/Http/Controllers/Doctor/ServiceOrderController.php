@@ -31,7 +31,8 @@ class ServiceOrderController extends Controller
         if ($record->prescription()->exists()) {
             return redirect()->route('doctor.visits.show', $record)->withErrors(['prescription_lock' => DoctorPrescriptionLock::MESSAGE]);
         }
-        $services = MedicalService::where('status', 'ACTIVE')->with('serviceGroups')
+        $services = MedicalService::where('status', 'ACTIVE')
+            ->where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)->with('serviceGroups')
             ->orderBy('display_order')->orderBy('name')->get();
         return view('doctor.visits.order-create', compact('doctor', 'record', 'services'));
     }

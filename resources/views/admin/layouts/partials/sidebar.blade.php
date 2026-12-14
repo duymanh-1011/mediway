@@ -54,6 +54,7 @@
                 ['Chỉ định dịch vụ', 'service-orders.index', ['service-orders.*', 'service-order-items.*', 'service-results.*']],
             ],
             'Thanh toán' => [
+                ['Cấu hình phí khám', 'payments.examination-fee.edit', ['payments.examination-fee.*']],
                 ['Khoản phải thanh toán', 'payables.index', ['payables.*']],
                 ['Giao dịch thanh toán', 'payment-transactions.index', ['payment-transactions.*']],
             ],

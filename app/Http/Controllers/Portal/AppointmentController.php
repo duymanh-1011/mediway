@@ -12,6 +12,7 @@ use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Support\Portal\BookingProfileGate;
 use App\Services\AppointmentOverlap;
+use App\Services\ExaminationFeeService;
 use App\Support\Portal\PatientBookingWindow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -42,7 +43,7 @@ class AppointmentController extends Controller
         return view('portal.appointments.index', compact('appointments'));
     }
 
-    public function create(AppointmentTimeSlot $slot): View|RedirectResponse
+    public function create(AppointmentTimeSlot $slot, ExaminationFeeService $examinationFees): View|RedirectResponse
     {
         $patient = $this->currentPatient();
 
@@ -67,9 +68,11 @@ class AppointmentController extends Controller
             'doctorSchedule.examinationRoom',
         ]);
 
+        $examinationFeeAmount = $examinationFees->currentAmount();
+
         return view(
             'portal.appointments.create',
-            compact('patient', 'slot')
+            compact('patient', 'slot', 'examinationFeeAmount')
         );
     }
 

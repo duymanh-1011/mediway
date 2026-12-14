@@ -31,6 +31,7 @@ class MedicalServiceController extends Controller
         $minPrice = $filters['min_price'] ?? null;
         $maxPrice = $filters['max_price'] ?? null;
         $medicalServices = MedicalService::query()->with(['serviceGroups', 'resultTemplates', 'specialties'])
+            ->where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)
             ->when($keyword !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('service_code', 'like', "%{$keyword}%")->orWhere('name', 'like', "%{$keyword}%")))
             ->when($serviceGroupId, fn ($q) => $q->whereHas('serviceGroups', fn ($q) => $q->whereKey($serviceGroupId)))
@@ -39,9 +40,9 @@ class MedicalServiceController extends Controller
             ->when($maxPrice !== null, fn ($q) => $q->where('price', '<=', $maxPrice))
             ->orderBy('display_order')->orderBy('name')->paginate(10)->withQueryString();
         $serviceGroups = ServiceGroup::query()->orderBy('display_order')->orderBy('name')->get();
-        $totalServices = MedicalService::count();
-        $activeServices = MedicalService::where('status', 'ACTIVE')->count();
-        $inactiveServices = MedicalService::where('status', 'INACTIVE')->count();
+        $totalServices = MedicalService::where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)->count();
+        $activeServices = MedicalService::where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)->where('status', 'ACTIVE')->count();
+        $inactiveServices = MedicalService::where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)->where('status', 'INACTIVE')->count();
 
         return view('admin.medical-services.index', compact('medicalServices', 'serviceGroups', 'keyword', 'serviceGroupId', 'status', 'minPrice', 'maxPrice', 'totalServices', 'activeServices', 'inactiveServices'));
     }
@@ -80,6 +81,7 @@ class MedicalServiceController extends Controller
 
     public function show(Request $request, MedicalService $medicalService): View
     {
+        $this->abortIfExaminationFee($medicalService);
         $medicalService->load(['serviceGroups', 'resultTemplates', 'specialties']);
         $serviceOrderItemCount = $medicalService->serviceOrderItems()->count();
         $orderedValue = $medicalService->serviceOrderItems()->sum('price_at_order');
@@ -101,6 +103,7 @@ class MedicalServiceController extends Controller
 
     public function edit(Request $request, MedicalService $medicalService): View
     {
+        $this->abortIfExaminationFee($medicalService);
         $medicalService->load(['serviceGroups', 'resultTemplates', 'specialties']);
         $serviceGroups = ServiceGroup::where('status', 'ACTIVE')
             ->orWhereHas('medicalServices', fn ($q) => $q->whereKey($medicalService->id))
@@ -115,6 +118,7 @@ class MedicalServiceController extends Controller
 
     public function update(UpdateMedicalServiceRequest $request, MedicalService $medicalService): RedirectResponse
     {
+        $this->abortIfExaminationFee($medicalService);
         $data = $request->validated();
         $groupIds = $data['service_group_ids'];
         $specialtyIds = $data['specialty_ids'] ?? [];
@@ -150,8 +154,14 @@ class MedicalServiceController extends Controller
         }
     }
 
+    private function abortIfExaminationFee(MedicalService $medicalService): void
+    {
+        abort_if($medicalService->service_code === MedicalService::EXAMINATION_FEE_CODE, 404);
+    }
+
     public function destroy(Request $request, MedicalService $medicalService): RedirectResponse
     {
+        $this->abortIfExaminationFee($medicalService);
         $medicalService->update(['status' => 'INACTIVE']);
 
         return to_route('admin.medical-services.show', [$medicalService, ...$this->groupContext($request, $medicalService->serviceGroups()->allRelatedIds()->all())])
@@ -160,6 +170,7 @@ class MedicalServiceController extends Controller
 
     public function activate(MedicalService $medicalService): RedirectResponse
     {
+        $this->abortIfExaminationFee($medicalService);
         $medicalService->update(['status' => 'ACTIVE']);
 
         return back()->with('success', 'Đã kích hoạt lại dịch vụ y tế.');

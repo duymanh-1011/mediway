@@ -150,6 +150,7 @@ class TechnicalServiceController extends Controller
         $employee = $this->executor($request);
         $shortcutGroups = $this->shortcutGroups($request);
         $withCurrentOrders = function ($services) use ($employee) {
+            $services->where('medical_services.service_code', '!=', MedicalService::EXAMINATION_FEE_CODE);
             if ($employee instanceof Doctor) {
                 $employee->loadMissing('specialty');
                 if (! $employee->specialty || $employee->specialty->status !== 'ACTIVE') {
@@ -223,7 +224,8 @@ class TechnicalServiceController extends Controller
         $group = $groupRecord?->service_group_code ?? self::UNGROUPED;
         $groupName = $groupRecord?->name ?? 'Chưa phân nhóm';
         $service = ($groupRecord?->medicalServices() ?? MedicalService::whereDoesntHave('serviceGroups'))
-            ->where('medical_services.service_code', $service)->firstOrFail();
+            ->where('medical_services.service_code', $service)
+            ->where('medical_services.service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)->firstOrFail();
         if ($employee instanceof Doctor) {
             $employee->loadMissing('specialty');
             abort_unless($employee->specialty?->status === 'ACTIVE'

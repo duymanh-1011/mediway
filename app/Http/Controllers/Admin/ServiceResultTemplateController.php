@@ -161,12 +161,20 @@ class ServiceResultTemplateController extends Controller
         $data['effective_until'] ??= null;
         $data['medical_service_ids'] = array_values(array_unique(array_map('intval', $data['medical_service_ids'] ?? [])));
 
+        if (MedicalService::query()->whereIn('id', $data['medical_service_ids'])
+            ->where('service_code', MedicalService::EXAMINATION_FEE_CODE)->exists()) {
+            throw ValidationException::withMessages([
+                'medical_service_ids' => 'Phí khám không phải dịch vụ kỹ thuật và không thể gán mẫu kết quả.',
+            ]);
+        }
+
         return $data;
     }
 
     private function serviceOptions()
     {
-        return MedicalService::query()->orderBy('name')->get(['id', 'service_code', 'name', 'status']);
+        return MedicalService::query()->where('service_code', '!=', MedicalService::EXAMINATION_FEE_CODE)
+            ->orderBy('name')->get(['id', 'service_code', 'name', 'status']);
     }
 
     private function lockServices(array $serviceIds): void

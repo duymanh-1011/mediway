@@ -20,6 +20,7 @@ use App\Models\QueueStatus;
 use App\Models\Specialty;
 use App\Models\VisitStatus;
 use App\Services\AppointmentOverlap;
+use App\Services\ExaminationFeeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -445,7 +446,8 @@ class AppointmentController extends Controller
     }
 
     public function show(
-        Appointment $appointment
+        Appointment $appointment,
+        ExaminationFeeService $examinationFees
     ) {
         $appointment->load([
             'patient',
@@ -464,11 +466,14 @@ class AppointmentController extends Controller
                 )
                 ->first();
 
+        $examinationFeeAmount = $examinationFees->currentAmount();
+
         return view(
             'admin.appointments.show',
             compact(
                 'appointment',
-                'medicalVisit'
+                'medicalVisit',
+                'examinationFeeAmount'
             )
         );
     }

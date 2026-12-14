@@ -1138,6 +1138,16 @@ Route::prefix('admin')
             */
 
             Route::get(
+                '/payments/examination-fee',
+                [\App\Http\Controllers\Admin\ExaminationFeeSettingsController::class, 'edit']
+            )->name('payments.examination-fee.edit');
+
+            Route::patch(
+                '/payments/examination-fee',
+                [\App\Http\Controllers\Admin\ExaminationFeeSettingsController::class, 'update']
+            )->name('payments.examination-fee.update');
+
+            Route::get(
                 '/payables',
                 [PayableController::class, 'index']
             )->name(

@@ -33,7 +33,7 @@ class OvernightCareTest extends TestCase
         return Payable::where('payable_code', $code)->sole();
     }
 
-    public function test_midnight_cancels_old_fees_and_stops_empty_visits_but_preserves_completed_work(): void
+    public function test_midnight_preserves_open_visits_fees_and_completed_work_for_review(): void
     {
         $pending = $this->fee('PT000012');
         $done = $this->fee('PT000011');
@@ -47,13 +47,16 @@ class OvernightCareTest extends TestCase
         $this->artisan('care:expire-overnight --dry-run')->assertSuccessful();
         $this->assertSame('UNPAID', $pending->fresh()->paymentStatus->name);
         $this->artisan('care:expire-overnight')->assertSuccessful();
-        $this->assertSame('CANCELLED', $pending->fresh()->paymentStatus->name);
-        $this->assertSame('CANCELLED', $pending->serviceOrderItem->fresh()->serviceStatus->name);
+        $this->assertSame('UNPAID', $pending->fresh()->paymentStatus->name);
+        $this->assertNotSame('CANCELLED', $pending->serviceOrderItem->fresh()->serviceStatus->name);
         $this->assertSame('PAID', $done->fresh()->paymentStatus->name);
         $this->assertSame('COMPLETED', $done->serviceOrderItem->fresh()->serviceStatus->name);
-        $this->assertSame('INACTIVE', $empty->fresh()->status->name);
+        $this->assertSame('WAITING_FOR_SERVICE', $empty->fresh()->status->name);
+        $this->assertTrue($empty->fresh()->needsFollowUp());
+        $this->assertNull(app(AppointmentPaymentDateGuard::class)->unavailableReason($pending->fresh()));
         $this->assertTrue(MedicalVisit::whereKey($visit->id)->onWorkDay(today()->toDateString())->exists());
-        $this->assertTrue($visit->queues()->where('queue_type', 'RETURN_AFTER_SERVICE')->exists());
+        $this->assertTrue($visit->queues()->where('queue_type', 'INITIAL_EXAM')
+            ->whereHas('status', fn ($q) => $q->where('name', 'IN_SERVICE'))->exists());
         $next = $pending->replicate()->fill(['payable_code' => 'PT-TODAY', 'service_order_item_id' => null,
             'payment_type' => 'MEDICINE_FEE', 'generated_at' => now(), 'payment_status_id' => PaymentStatus::where('name', 'UNPAID')->sole()->id]);
         $next->save();
@@ -90,6 +93,53 @@ class OvernightCareTest extends TestCase
             ->get(route('admin.visits.index'))->assertOk()->assertSeeText('Cần nhân viên theo dõi');
     }
 
+    public function test_closed_visit_still_expires_unpaid_fees_and_open_visits_can_be_filtered(): void
+    {
+        $fee = $this->fee('PT000012');
+        $visit = $fee->medicalVisit;
+        $visit->update(['visit_status_id' => VisitStatus::where('name', 'COMPLETED')->sole()->id]);
+        $this->travel(5)->seconds();
+        $this->artisan('care:expire-overnight')->assertSuccessful();
+        $this->assertSame('CANCELLED', $fee->fresh()->paymentStatus->name);
+        $this->assertSame('COMPLETED', $visit->fresh()->status->name);
+        $this->assertFalse($visit->fresh()->needsFollowUp());
+        $open = MedicalVisit::where('visit_code', 'LK000005')->sole();
+        $this->assertTrue($open->needsFollowUp());
+        $this->actingAs(User::where('business_code', 'QT000001')->sole())
+            ->get(route('admin.visits.index', ['overnight_review' => 1]))
+            ->assertOk()->assertSee($open->visit_code)->assertDontSee($visit->visit_code);
+        $this->get(route('admin.queues.index'))->assertOk()->assertDontSee($open->visit_code);
+    }
+
+    public function test_admin_can_close_only_reviewed_unstarted_visits_without_paid_charges(): void
+    {
+        $source = $this->fee('PT000012');
+        $visit = $source->medicalVisit->replicate()->fill([
+            'visit_code' => 'LK-REVIEW', 'appointment_id' => null,
+            'visit_status_id' => VisitStatus::where('name', 'WAITING')->sole()->id,
+            'examination_started_at' => null, 'examination_ended_at' => null,
+        ]);
+        $visit->save();
+        $fee = $source->replicate()->fill([
+            'payable_code' => 'PT-REVIEW', 'medical_visit_id' => $visit->id, 'service_order_item_id' => null,
+            'payment_type' => 'EXAMINATION_FEE',
+        ]);
+        $fee->save();
+        $this->travel(5)->seconds();
+        $this->actingAs(User::where('business_code', 'QT000001')->sole());
+        $route = route('admin.visits.close-unstarted', $visit);
+        $this->post($route, ['reason' => 'Đã xác minh tại quầy'])->assertSessionHasErrors('confirm_close');
+        $fee->update(['payment_status_id' => PaymentStatus::where('name', 'PAID')->sole()->id, 'paid_at' => now()]);
+        $this->post($route, ['reason' => 'Đã xác minh tại quầy', 'confirm_close' => 1])->assertSessionHasErrors('reason');
+        $this->assertSame('WAITING', $visit->fresh()->status->name);
+        $fee->update(['payment_status_id' => PaymentStatus::where('name', 'UNPAID')->sole()->id, 'paid_at' => null]);
+        $this->post($route, ['reason' => 'Đã xác minh tại quầy', 'confirm_close' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('INACTIVE', $visit->fresh()->status->name);
+        $this->assertSame('CANCELLED', $fee->fresh()->paymentStatus->name);
+        $this->assertDatabaseHas('audit_logs', ['entity_type' => 'medical_visits', 'entity_id' => $visit->id]);
+        $this->post($route, ['reason' => 'Đã xác minh tại quầy', 'confirm_close' => 1])->assertSessionHasErrors('reason');
+    }
+
     public function test_first_local_request_after_midnight_catches_up_without_a_scheduler(): void
     {
         $fee = $this->fee('PT000012');
@@ -97,8 +147,8 @@ class OvernightCareTest extends TestCase
         $this->travel(5)->seconds();
         $this->actingAsEmployeeWorkspace(User::where('business_code', 'NV000004')->sole(), 'cashier')
             ->get(route('employee.payments.index'))->assertOk()->assertDontSee(route('employee.payments.collect.create', $fee));
-        $this->assertSame('CANCELLED', $fee->fresh()->paymentStatus->name);
-        $this->assertDatabaseHas('audit_logs', ['entity_type' => 'payables', 'entity_id' => $fee->id, 'action' => 'STATUS_CHANGE', 'user_id' => null]);
+        $this->assertSame('UNPAID', $fee->fresh()->paymentStatus->name);
+        $this->assertTrue($fee->medicalVisit->fresh()->needsFollowUp());
         $count = AuditLog::count();
         $this->get(route('employee.payments.index'))->assertOk();
         $this->assertSame($count, AuditLog::count());
@@ -128,7 +178,7 @@ class OvernightCareTest extends TestCase
         $this->actingAs(User::where('business_code', 'BN000001')->sole())->get($receipt)->assertNotFound();
     }
 
-    public function test_cashier_cancels_unpaid_service_and_midnight_releases_an_unpaid_qr(): void
+    public function test_cashier_cancels_unpaid_service_and_midnight_preserves_open_qr(): void
     {
         $this->actingAsEmployeeWorkspace(User::where('business_code', 'NV000004')->sole(), 'cashier');
         $first = $this->fee('PT000011');
@@ -142,9 +192,8 @@ class OvernightCareTest extends TestCase
         $this->post(route('employee.payments.collect.store', $second), ['payment_method' => 'QR', 'payable_ids' => [$second->id]])->assertSessionHasNoErrors();
         $this->travel(5)->seconds();
         $this->artisan('care:expire-overnight')->assertSuccessful();
-        $this->assertSame('CANCELLED', QrPayment::sole()->status);
-        $this->assertSame('CANCELLED', $second->fresh()->paymentStatus->name);
-        $this->assertSame('INACTIVE', $second->medicalVisit->fresh()->status->name);
-        $this->assertFalse($second->medicalVisit->queues()->whereHas('status', fn ($q) => $q->whereIn('name', ['WAITING', 'CALLED', 'IN_SERVICE', 'SKIPPED']))->exists());
+        $this->assertSame('PENDING', QrPayment::sole()->status);
+        $this->assertNotSame('CANCELLED', $second->fresh()->paymentStatus->name);
+        $this->assertNotSame('INACTIVE', $second->medicalVisit->fresh()->status->name);
     }
 }

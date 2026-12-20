@@ -7,7 +7,6 @@ use App\Models\Payable;
 use App\Models\QrPayment;
 use App\Services\PayableCancellation;
 use App\Services\QrPaymentService;
-use App\Services\VisitInactivation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,22 +14,21 @@ use Illuminate\Validation\ValidationException;
 class ExpireDailyCare extends Command
 {
     protected $signature = 'care:expire-overnight {--dry-run : Chỉ đếm dữ liệu cần xử lý}';
-    protected $description = 'Hủy khoản thu quá ngày và ngừng các lượt khám chưa thực hiện dịch vụ.';
+    protected $description = 'Xử lý khoản thu quá ngày của lượt đã đóng; giữ lượt đang mở để nhân viên đối chiếu.';
 
-    public function handle(QrPaymentService $gateway, PayableCancellation $cancellations, VisitInactivation $visits): int
+    public function handle(QrPaymentService $gateway, PayableCancellation $cancellations): int
     {
         $reason = 'Đã sang ngày mới, khoản thu chưa được thanh toán.';
-        $stale = fn ($q) => $q->whereRaw('COALESCE(checked_in_at, medical_visits.created_at) < ?', [today()->toDateTimeString()])
-            ->whereHas('status', fn ($status) => $status->whereIn('name', MedicalVisit::OPEN_STATES))
-            ->whereDoesntHave('serviceOrders.items', fn ($items) => $items->performed());
-        $overdue = fn ($q) => $q->overdueUnpaid();
+        $open = fn ($q) => $q->whereHas('status', fn ($status) => $status->whereIn('name', MedicalVisit::OPEN_STATES));
+        $stale = fn ($q) => $open($q)->whereRaw('COALESCE(checked_in_at, medical_visits.created_at) < ?', [today()->toDateTimeString()]);
+        $overdue = fn ($q) => $q->overdueUnpaid()->whereDoesntHave('medicalVisit', $open);
         if ($this->option('dry-run')) {
-            $this->info('Khoản thu quá ngày: '.Payable::overdueUnpaid()->count().'. Lượt khám chưa thực hiện dịch vụ: '.$stale(MedicalVisit::query())->count().'.');
+            $this->info('Khoản thu quá ngày đủ điều kiện xử lý: '.$overdue(Payable::query())->count().'. Lượt đang mở qua ngày cần đối chiếu: '.$stale(MedicalVisit::query())->count().'.');
             return self::SUCCESS;
         }
 
         $failed = false;
-        $candidates = MedicalVisit::where(fn ($q) => $q->where($stale)->orWhereHas('payables', $overdue));
+        $candidates = MedicalVisit::whereHas('payables', $overdue);
         foreach ($candidates->lazyById(100) as $candidate) {
             try {
                 // Resolve provider state outside database locks, including transfers received before midnight.
@@ -47,12 +45,12 @@ class ExpireDailyCare extends Command
                     }
                 }
 
-                DB::transaction(function () use ($candidate, $cancellations, $visits, $stale, $reason) {
+                DB::transaction(function () use ($candidate, $cancellations, $open, $reason) {
                     $visit = MedicalVisit::whereKey($candidate->id)->lockForUpdate()->firstOrFail();
                     $reserved = QrPayment::blocking()->where('medical_visit_id', $visit->id)->with('items')->get()
                         ->flatMap(fn ($qr) => $qr->items->pluck('payable_id'));
-                    if ($reserved->isEmpty() && $stale(MedicalVisit::whereKey($visit->id))->exists()) {
-                        $visits->stop($visit, 'Lượt khám qua ngày chưa thực hiện dịch vụ.');
+                    if ($open(MedicalVisit::whereKey($visit->id))->exists()) {
+                        return;
                     }
                     foreach ($visit->payables()->overdueUnpaid()->whereNotIn('id', $reserved)->orderBy('id')->get() as $fee) {
                         $cancellations->cancel($fee, $reason, expiry: true);

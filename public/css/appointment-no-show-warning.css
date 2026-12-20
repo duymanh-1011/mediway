@@ -1,0 +1,5 @@
+.appointment-no-show-warning{display:flex;align-items:flex-start;gap:12px;margin-top:22px;padding:15px 16px;border:1px solid #fecaca;border-radius:10px;background:#fff5f5;color:#b42318}
+.appointment-no-show-warning svg{display:block;flex:0 0 22px;width:22px;height:22px;margin-top:1px}
+.appointment-no-show-warning p{margin:0;font-size:14px;line-height:1.6}
+.appointment-no-show-warning strong{display:block;margin-bottom:3px;font-weight:700}
+.mw-paper-body>.appointment-no-show-warning{grid-column:1/-1;margin-top:0}

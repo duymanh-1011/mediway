@@ -121,6 +121,19 @@ class EmployeeTechnicalParametersTest extends TestCase
         $this->assertNull($mismatchedProfile['device']);
     }
 
+    public function test_rehabilitation_device_profiles_are_seeded_idempotently(): void
+    {
+        $expected = ['DVPHCN002' => 'electrotherapy', 'DVPHCN003' => 'therapeutic-ultrasound'];
+        foreach ($expected as $code => $profile) {
+            MedicalService::where('service_code', $code)->firstOrFail()->update(['device_profile' => null]);
+        }
+        $this->seed(\Database\Seeders\MedicalServiceAssignmentSeeder::class);
+        $this->seed(\Database\Seeders\MedicalServiceAssignmentSeeder::class);
+        foreach ($expected as $code => $profile) {
+            $this->assertSame($profile, MedicalService::where('service_code', $code)->sole()->device_profile);
+        }
+    }
+
     public function test_device_registry_and_service_overrides_use_matching_profiles(): void
     {
         $profiles = config('service_devices.profiles');

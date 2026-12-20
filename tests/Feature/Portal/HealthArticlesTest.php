@@ -17,12 +17,14 @@ class HealthArticlesTest extends TestCase
         foreach (require config_path('health-articles.php') as $article) {
             $listing->assertSee($article['title']);
             $this->assertFileExists(public_path($article['image']));
-            $this->get(route('public.news.show', $article['slug']))
+            $detail = $this->get(route('public.news.show', $article['slug']))
                 ->assertOk()
                 ->assertSee($article['title'])
                 ->assertSee($article['body'][0]['title'])
-                ->assertSee($article['detail_image'] ?? $article['image'])
-                ->assertDontSee($article['sources'][0]['url']);
+                ->assertSee($article['detail_image'] ?? $article['image']);
+            foreach ($article['sources'] ?? [] as $source) {
+                $detail->assertSee($source['url']);
+            }
         }
     }
 
@@ -35,5 +37,15 @@ class HealthArticlesTest extends TestCase
         $this->get(route('public.news', ['danh-muc' => 'không hợp lệ']))
             ->assertOk()->assertSee('Xây dựng bữa ăn cân đối mỗi ngày')
             ->assertSee('Vận động đều đặn từ những bước nhỏ');
+    }
+
+    public function test_news_search_is_accent_insensitive_and_respects_category(): void
+    {
+        $this->withoutVite();
+        $this->get(route('public.news', ['q' => 'bua an can doi', 'danh-muc' => 'Dinh dưỡng']))
+            ->assertOk()->assertSee('Xây dựng bữa ăn cân đối mỗi ngày')
+            ->assertDontSee('Vận động đều đặn từ những bước nhỏ');
+        $this->get(route('public.news', ['q' => 'khong-co-bai-viet']))
+            ->assertOk()->assertSee('Không tìm thấy bài viết phù hợp');
     }
 }

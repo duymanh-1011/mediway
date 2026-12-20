@@ -29,6 +29,8 @@ class ExaminationRoomQueueController extends Controller
                     if ($queueDate === today()->toDateString()) {
                         $dateQuery->orWhere(fn ($returnQueue) => $returnQueue
                             ->where('queue_type', 'RETURN_AFTER_SERVICE')
+                            ->where('queued_at', '<', today())
+                            ->whereHas('medicalVisit.status', fn ($status) => $status->whereIn('name', MedicalVisit::OPEN_STATES))
                             ->whereHas('status', fn ($status) => $status->whereIn('name', ['WAITING', 'CALLED', 'SKIPPED', 'IN_SERVICE'])));
                     }
                 })

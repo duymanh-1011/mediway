@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Payable;
+use App\Models\MedicalVisit;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
@@ -32,6 +33,7 @@ class AppointmentPaymentDateGuard
 
         $today = ($at?->toImmutable() ?? CarbonImmutable::now())->setTimezone(self::TIMEZONE)->toDateString();
         $issued = ($payable->generated_at ?? $payable->created_at)?->setTimezone(self::TIMEZONE)->toDateString();
+        $visitIsOpen = in_array($visit->status?->name, MedicalVisit::OPEN_STATES, true);
         if ($visit->status?->name === 'INACTIVE') {
             return 'Lượt khám đã ngừng hoạt động.';
         }
@@ -42,10 +44,10 @@ class AppointmentPaymentDateGuard
         if ($appointmentDate?->toDateString() > $today) {
             return 'Chưa đến ngày hẹn khám '.$appointmentDate->format('d/m/Y').'.';
         }
-        if ($issued !== null && $issued !== $today) {
+        if ($issued !== null && ($issued > $today || ($issued < $today && ! $visitIsOpen))) {
             return $issued < $today ? 'Đã quá ngày phát sinh khoản thu. Không thể ghi nhận thanh toán.' : 'Chưa đến ngày phát sinh khoản thu.';
         }
-        if ($payable->payment_type === 'EXAMINATION_FEE' && $appointmentDate && $appointmentDate->toDateString() < $today) {
+        if (! $visitIsOpen && $payable->payment_type === 'EXAMINATION_FEE' && $appointmentDate && $appointmentDate->toDateString() < $today) {
             return 'Đã quá ngày hẹn khám '.$appointmentDate->format('d/m/Y').'.';
         }
 

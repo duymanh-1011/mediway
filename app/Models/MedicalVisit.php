@@ -63,6 +63,15 @@ class MedicalVisit extends Model
 
     public const OPEN_STATES = ['WAITING', 'IN_EXAMINATION', 'WAITING_FOR_SERVICE', 'RETURNING'];
 
+    public function canCloseUnstarted(): bool
+    {
+        return $this->status?->name === 'WAITING' && $this->checked_in_at?->lt(today())
+            && ! $this->examination_started_at && ! $this->examination_ended_at
+            && ! $this->clinicalNote()->exists() && ! $this->diagnoses()->exists()
+            && ! $this->conclusion()->exists() && ! $this->prescription()->exists()
+            && ! $this->serviceOrders()->exists();
+    }
+
     public function scopeWithPerformedService(Builder $query): Builder
     {
         return $query->whereHas('serviceOrders.items', fn ($items) => $items->performed());
@@ -72,8 +81,8 @@ class MedicalVisit extends Model
     {
         return $query->where(fn ($q) => $q->whereDate('checked_in_at', $date)
             ->when($date === today()->toDateString(), fn ($q) => $q->orWhere(fn ($prior) => $prior
-                ->where('checked_in_at', '<', $date)->whereHas('status', fn ($s) => $s->whereIn('name', self::OPEN_STATES))
-                ->withPerformedService())));
+                ->where('checked_in_at', '<', $date)
+                ->whereHas('status', fn ($s) => $s->whereIn('name', ['IN_EXAMINATION', 'WAITING_FOR_SERVICE', 'RETURNING'])))));
     }
 
     public function canRecordClinicalData(): bool
@@ -128,6 +137,11 @@ class MedicalVisit extends Model
     /** Flag long-running clinical work for staff review without cancelling or altering it. */
     public function needsFollowUp(int $workingDays = 3): bool
     {
+        // An open visit from a previous day needs review, including unfinished reception.
+        if (in_array($this->status?->name, self::OPEN_STATES, true)
+            && $this->checked_in_at && $this->checked_in_at->lt(today())) {
+            return true;
+        }
         if (! in_array($this->status?->name, ['WAITING_FOR_SERVICE', 'RETURNING'], true)) {
             return false;
         }

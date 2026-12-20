@@ -1,0 +1,99 @@
+.portal-body .public-news-tools {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 28px;
+    padding: 22px 24px;
+    border: 1px solid #dbe3ed;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.portal-body .public-news-tools .public-news-search {
+    margin: 0;
+}
+
+.portal-body .public-news-tools :is(.public-news-search label, #news-topics-label) {
+    display: block;
+    margin: 0 0 10px;
+    color: #172033;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.5;
+}
+
+.portal-body .public-news-tools .public-news-search__controls {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.portal-body .public-news-search__input {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid #cbd8e8;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #526175;
+}
+
+.portal-body .public-news-search__input svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+}
+
+.portal-body .public-news-tools .public-news-search__input input {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #172033;
+    font: inherit;
+}
+
+.portal-body .public-news-search__input:focus-within {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 15%);
+}
+
+.portal-body .public-news-tools .public-news-search__controls button {
+    flex: 0 0 auto;
+    min-width: 108px;
+    min-height: 46px;
+}
+
+.portal-body .public-news-tools__topics {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.portal-body .public-news-tools .public-news-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+
+.portal-body .public-news-search__clear {
+    display: inline-block;
+    margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+    .portal-body .public-news-tools { padding: 16px; }
+    .portal-body .public-news-tools .public-news-search__controls { gap: 8px; }
+    .portal-body .public-news-tools .public-news-search__controls button { min-width: 0; padding-inline: 12px; }
+    .portal-body .public-news-search__input { gap: 6px; padding-inline: 9px; }
+}

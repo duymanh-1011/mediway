@@ -267,3 +267,21 @@ body.portal-body .portal-main :is(a, button):focus-visible { outline: 3px solid 
     .portal-visit-facts { grid-template-columns: minmax(0, 1fr); }
     .portal-visit-tabs a { flex-basis: 42%; }
 }
+
+.public-news-search { margin-bottom: 22px; }
+.public-news-search label { display: block; margin-bottom: 8px; color: #172033; font-weight: 650; }
+.public-news-search__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.portal-body .public-news-search input {
+    flex: 1 1 240px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid #cbd8e8;
+    border-radius: 9px;
+    background: #fff;
+    color: #172033;
+    font: inherit;
+}
+.portal-body .public-news-search input:focus-visible,
+.public-article__section a:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.public-article__section ul { padding-inline-start: 22px; line-height: 1.8; }

@@ -47,7 +47,7 @@
 
                     <div class="fee-impact-note">
                         <span class="fee-impact-icon" aria-hidden="true">i</span>
-                        <p>Khoản thu và biên lai đã phát sinh giữ nguyên số tiền. Lịch hẹn chưa check-in sẽ áp dụng mức phí này tại thời điểm tiếp nhận.</p>
+                        <p>Khoản thu và biên lai đã phát sinh giữ nguyên số tiền. Lịch hẹn chưa được tiếp nhận sẽ áp dụng mức phí này tại thời điểm tiếp nhận.</p>
                     </div>
 
                     <div class="fee-form-actions">

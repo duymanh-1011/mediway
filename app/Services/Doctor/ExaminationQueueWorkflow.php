@@ -79,8 +79,8 @@ final class ExaminationQueueWorkflow
             ->where('medical_visit_id', $visit->id)->lockForUpdate()->firstOrFail();
         $queue->setRelation('medicalVisit', $visit);
 
-        if ($visit->status?->name === 'COMPLETED') {
-            throw ValidationException::withMessages(['queue' => 'Lượt khám đã hoàn tất, không thể tiếp tục thao tác hàng đợi.']);
+        if (! in_array($visit->status?->name, MedicalVisit::OPEN_STATES, true)) {
+            throw ValidationException::withMessages(['queue' => 'Lượt khám đã đóng hoặc không còn hoạt động, không thể thao tác hàng đợi.']);
         }
         if (! in_array($queue->status?->name, $allowed, true) || ! $queue->status?->allows_transition || ! $queue->status->is_active
             || ($requireUnchanged && ($queue->queue_status_id !== $original->queue_status_id || $queue->call_count !== $original->call_count))) {

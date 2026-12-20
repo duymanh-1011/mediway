@@ -735,6 +735,9 @@ Route::prefix('admin')
                 'visits.update-status'
             );
 
+            Route::post('/visits/{medicalVisit}/close-unstarted', [MedicalVisitController::class, 'closeUnstarted'])
+                ->name('visits.close-unstarted');
+
             Route::resource(
                 'visits',
                 MedicalVisitController::class

@@ -1,21 +1,42 @@
 @extends('portal.layouts.app')
 @section('title', 'Về Mediway - Mediway')
 @section('content')
-<section class="portal-page-head"><div class="portal-shell"><p class="portal-eyebrow">VỀ MEDIWAY</p><h1>Một nơi thuận tiện để theo dõi hành trình khám</h1><p class="portal-lead">Mediway kết nối các bước từ tìm bác sĩ, đặt lịch đến xem thông tin trong tài khoản bệnh nhân.</p><div class="public-guide__actions"><x-portal.button :href="route('public.care-process')">Tìm hiểu quy trình khám</x-portal.button><x-portal.button variant="secondary" :href="route('public.support')">Xem hỗ trợ</x-portal.button></div></div></section>
-<section class="public-guide"><div class="portal-shell">
-    <div class="public-guide__intro"><p class="portal-eyebrow">DÀNH CHO NGƯỜI BỆNH</p><h2>Chủ động hơn trong từng bước</h2><p>Thông tin được tổ chức tại một nơi để bạn dễ tìm và kiểm tra khi cần.</p></div>
-    <div class="public-guide__grid public-guide__grid--3">
-        <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">01</span><h3>Tìm lịch phù hợp</h3><p>Tra cứu bác sĩ, chuyên khoa và các khung giờ đang nhận lịch trước khi xác nhận đặt khám.</p></article>
-        <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">02</span><h3>Theo dõi thông tin</h3><p>Xem lịch hẹn, hồ sơ cá nhân, kết quả và đơn thuốc khi dữ liệu tương ứng có trong tài khoản.</p></article>
-        <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">03</span><h3>Giữ thông tin riêng tư</h3><p>Thông tin cá nhân và hồ sơ khám được truy cập qua tài khoản bệnh nhân đã đăng nhập.</p></article>
+<section class="portal-page-head">
+    <div class="portal-shell">
+        <p class="portal-eyebrow">VỀ MEDIWAY</p>
+        <h1>Cổng thông tin dành cho người bệnh</h1>
+        <p class="portal-lead">Mediway hỗ trợ đặt lịch và theo dõi thông tin của từng lần khám trong tài khoản bệnh nhân.</p>
+        <div class="public-guide__actions">
+            <x-portal.button :href="route('public.care-process')">Tìm hiểu quy trình khám</x-portal.button>
+            <x-portal.button variant="secondary" :href="route('public.support')">Xem hỗ trợ</x-portal.button>
+        </div>
     </div>
-    <div class="public-guide__section public-feature"><img src="{{ asset('images/public/about-care.webp') }}" alt="Nhân viên y tế hướng dẫn người bệnh tại khu vực tiếp đón" loading="lazy"><div><p class="portal-eyebrow">ĐỒNG HÀNH CÙNG BẠN</p><h2>Một hành trình rõ ràng hơn, từ trước đến sau buổi khám</h2><p>Mỗi lần đi khám thường bắt đầu bằng nhiều câu hỏi: nên chọn chuyên khoa nào, cần chuẩn bị gì và tìm lại thông tin ở đâu? Mediway tập hợp những bước thường gặp trong một cổng bệnh nhân, giúp bạn dễ dàng tra cứu và theo dõi theo nhu cầu của mình.</p><p>Bạn có thể tìm hiểu bác sĩ và lịch còn nhận, kiểm tra thông tin cá nhân trước khi đặt hẹn, sau đó theo dõi các dữ liệu được cập nhật trong tài khoản. Các thông tin trên cổng hỗ trợ quá trình trao đổi với cơ sở khám và không thay thế tư vấn của nhân viên y tế.</p></div></div>
-    <div class="public-guide__section"><div class="public-guide__intro"><p class="portal-eyebrow">NHỮNG ĐIỀU BẠN CÓ THỂ LÀM</p><h2>Thông tin cần thiết, dễ tìm hơn</h2><p>Tùy vào dữ liệu và trạng thái của từng lần khám, bạn có thể sử dụng các tiện ích sau.</p></div><div class="public-guide__grid public-guide__grid--3">
-        <article class="public-guide__card"><h3>Trước buổi khám</h3><p>Xem thông tin chuyên khoa, lựa chọn bác sĩ và khung giờ đang nhận lịch. Kiểm tra hồ sơ trước khi xác nhận để thông tin đặt hẹn đầy đủ hơn.</p></article>
-        <article class="public-guide__card"><h3>Trong hành trình khám</h3><p>Mở chi tiết lịch hẹn để xem ngày giờ, địa điểm và trạng thái. Khi kế hoạch thay đổi, kiểm tra những thao tác được hệ thống cho phép.</p></article>
-        <article class="public-guide__card"><h3>Sau buổi khám</h3><p>Tra cứu kết quả, đơn thuốc và thông tin thanh toán khi dữ liệu đã có trong tài khoản. Trao đổi trực tiếp với bác sĩ nếu cần giải thích chuyên môn.</p></article>
-    </div></div>
-    <div class="public-guide__section"><div class="public-guide__intro"><p class="portal-eyebrow">SỬ DỤNG AN TÂM</p><h2>Chủ động bảo vệ thông tin của bạn</h2><p>Hồ sơ sức khỏe là thông tin cá nhân. Hãy dùng mật khẩu khó đoán, không chia sẻ mật khẩu hoặc mã xác thực, và đăng xuất sau khi sử dụng thiết bị chung. Kiểm tra thông tin hồ sơ định kỳ để việc liên hệ và đặt lịch được thuận tiện.</p></div><div class="public-guide__actions"><x-portal.button :href="route('patient.doctors.index')">Khám phá bác sĩ</x-portal.button><x-portal.button variant="secondary" :href="route('public.news')">Đọc hướng dẫn</x-portal.button></div></div>
-    <div class="public-guide__section"><div class="public-guide__note">Thông tin trên cổng hỗ trợ bạn theo dõi quá trình khám. Hãy trao đổi trực tiếp với nhân viên y tế khi cần tư vấn chuyên môn.</div></div>
-</div></section>
+</section>
+<section class="public-guide">
+    <div class="portal-shell">
+        <div class="public-guide__intro">
+            <p class="portal-eyebrow">DÀNH CHO NGƯỜI BỆNH</p>
+            <h2>Những việc bạn có thể thực hiện</h2>
+            <p>Các thông tin hiển thị theo dữ liệu và trạng thái của hồ sơ, lịch hẹn và lượt khám.</p>
+        </div>
+        <div class="public-guide__grid public-guide__grid--3">
+            <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">01</span><h3>Đặt lịch khám</h3><p>Tìm theo chuyên khoa, bác sĩ hoặc phòng khám và chọn khung giờ còn nhận lịch.</p></article>
+            <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">02</span><h3>Theo dõi lịch hẹn</h3><p>Kiểm tra ngày giờ, phòng khám và trạng thái của lịch đã đặt trong tài khoản.</p></article>
+            <article class="public-guide__card"><span class="public-guide__number" aria-hidden="true">03</span><h3>Xem thông tin sau khám</h3><p>Tra cứu kết quả, đơn thuốc và khoản thanh toán khi dữ liệu tương ứng đã được cập nhật.</p></article>
+        </div>
+        <div class="public-guide__section public-feature">
+            <img src="{{ asset('images/public/about-care.webp') }}" alt="Nhân viên y tế hướng dẫn người bệnh tại khu vực tiếp đón" loading="lazy">
+            <div>
+                <p class="portal-eyebrow">SỬ DỤNG TÀI KHOẢN</p>
+                <h2>Giữ an toàn cho hồ sơ của bạn</h2>
+                <p>Đăng nhập để xem thông tin cá nhân và lịch khám. Không chia sẻ mật khẩu hoặc mã xác thực, đồng thời đăng xuất khi sử dụng thiết bị chung.</p>
+                <p>Khi cần giải thích kết quả hoặc hướng dẫn điều trị, hãy trao đổi với bác sĩ hoặc cơ sở khám.</p>
+                <div class="public-guide__actions">
+                    <x-portal.button :href="route('patient.doctors.index')">Tìm lịch khám</x-portal.button>
+                    <x-portal.button variant="secondary" :href="route('public.news')">Đọc hướng dẫn</x-portal.button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 @endsection

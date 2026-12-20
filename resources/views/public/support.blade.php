@@ -24,7 +24,7 @@
         </details>
         <details>
             <summary>Tại sao không chọn được khung giờ mong muốn?</summary>
-            <p>Danh sách khung giờ phụ thuộc vào lịch bác sĩ còn nhận tại thời điểm bạn tra cứu. Một khung giờ có thể không xuất hiện hoặc không còn được chọn khi lịch làm việc thay đổi hay không còn chỗ.</p>
+            <p>Danh sách khung giờ phụ thuộc vào lịch làm việc và trạng thái nhận lịch tại thời điểm bạn tra cứu. Một khung giờ có thể không xuất hiện khi lịch làm việc thay đổi hoặc khung giờ đã qua.</p>
             <p>Hãy thử chọn ngày khác, xem lịch của bác sĩ phù hợp khác hoặc kiểm tra lại sau. Sau khi chọn được giờ, hãy hoàn tất xác nhận và kiểm tra thông báo thành công trước khi rời trang.</p>
             <x-portal.button variant="secondary" :href="route('patient.doctors.index')" aria-label="Xem thêm lịch bác sĩ">Xem thêm →</x-portal.button>
         </details>
@@ -35,14 +35,14 @@
         </details>
         <details>
             <summary>Làm sao để đặt lịch khám?</summary>
-            <p>Đăng nhập, tìm bác sĩ hoặc chuyên khoa phù hợp, sau đó chọn ngày và khung giờ còn nhận lịch. Kiểm tra thông tin cá nhân; nếu hệ thống yêu cầu bổ sung hồ sơ, hãy hoàn thiện các trường cần thiết trước khi tiếp tục.</p>
+            <p>Đăng nhập, chọn phương thức theo chuyên khoa, bác sĩ hoặc phòng khám, sau đó chọn ngày và khung giờ còn nhận lịch. Kiểm tra thông tin cá nhân trước khi tiếp tục.</p>
             <p>Đọc lại thông tin bác sĩ và thời gian khám rồi xác nhận. Lịch chỉ được ghi nhận khi hệ thống thông báo thành công; bạn có thể mở danh sách lịch khám để kiểm tra lại trạng thái và chi tiết.</p>
             <x-portal.button variant="secondary" :href="route('public.care-process')" aria-label="Xem thêm về quy trình đặt lịch khám">Xem thêm →</x-portal.button>
         </details>
         <details>
             <summary>Tôi xem hoặc hủy lịch hẹn ở đâu?</summary>
             <p>Đăng nhập và mở Lịch khám, sau đó chọn danh sách tất cả lịch hẹn và mở lịch bạn muốn kiểm tra. Trang chi tiết cho biết thông tin và trạng thái hiện tại của lịch hẹn.</p>
-            <p>Nếu không thể đến khám, bạn có thể hủy lịch đã đặt trước giờ khám ít nhất 2 tiếng, với điều kiện lịch chưa được tiếp nhận. Đọc kỹ thông tin trước khi xác nhận và kiểm tra lại trạng thái sau khi thực hiện.</p>
+            <p>@include('public.partials.cancellation-policy') Đọc kỹ thông tin trước khi xác nhận và kiểm tra lại trạng thái sau khi thực hiện.</p>
             <x-portal.button variant="secondary" :href="route('patient.appointments')" aria-label="Xem thêm lịch hẹn của bạn">Xem thêm →</x-portal.button>
         </details>
         <details>
@@ -61,7 +61,8 @@
             <summary>Làm sao sửa thông tin định danh hoặc đổi số điện thoại?</summary>
             <p>Mở Hồ sơ cá nhân để kiểm tra thông tin hiện có và chỉnh sửa những trường được phép. Một số thông tin định danh được quản lý riêng hoặc chỉ có thể nhập khi chưa có dữ liệu, vì vậy hãy đọc hướng dẫn hiển thị trước khi lưu.</p>
             <p>Với số điện thoại đăng nhập, chọn chức năng Đổi số điện thoại để xem trạng thái và hướng dẫn hiện tại. Nếu cần điều chỉnh thông tin không thể tự sửa, hãy liên hệ cơ sở khám để được hỗ trợ.</p>
-            <x-portal.button variant="secondary" :href="route('patient.profile.show')" aria-label="Xem thêm thông tin hồ sơ cá nhân">Xem thêm →</x-portal.button>
+            <x-portal.button variant="secondary" :href="route('patient.profile.show')" aria-label="Xem thêm thông tin hồ sơ cá nhân">Xem hồ sơ →</x-portal.button>
+            <x-portal.button variant="secondary" :href="route('patient.profile.phone')">Đổi số điện thoại →</x-portal.button>
         </details>
     </div></div>
 </div></section>

@@ -26,12 +26,17 @@
         'title' => 'Bộ lọc lượt khám',
         'description' => 'Lọc theo từ khóa, trạng thái, bác sĩ, chuyên khoa, phòng khám, nguồn tiếp nhận và khoảng thời gian.',
     ])
-        <form data-filter-fields="8"
+        <form data-filter-fields="9"
             method="GET"
             action="{{ route('admin.visits.index') }}"
          class="admin-filter-form">
 
             <div class="admin-u-e6828601 admin-filter-layout">
+
+                <div class="admin-filter-field">
+                    <label for="overnight-review">Rà soát lượt khám</label>
+                    <span><input id="overnight-review" type="checkbox" name="overnight_review" value="1" @checked(request()->boolean('overnight_review'))> Chỉ hiển thị lượt đang mở từ ngày trước</span>
+                </div>
 
                 <div class="admin-filter-field">
 

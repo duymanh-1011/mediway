@@ -90,6 +90,24 @@
 
         </div>
 
+        @if ($medicalVisit->canCloseUnstarted())
+            <details class="status-actions">
+                <summary>Đối chiếu và đóng lượt chưa bắt đầu</summary>
+                <p>Chỉ thực hiện sau khi xác minh bệnh nhân không tiếp tục khám. Khoản thu chưa thanh toán sẽ được hủy.</p>
+                <form method="POST" action="{{ route('admin.visits.close-unstarted', $medicalVisit) }}">
+                    @csrf
+                    <div class="form-group">
+                        <label for="close-reason">Lý do đóng lượt</label>
+                        <textarea id="close-reason" name="reason" class="form-control" minlength="10" maxlength="1000" required>{{ old('reason') }}</textarea>
+                        @error('reason')<div class="field-error">{{ $message }}</div>@enderror
+                    </div>
+                    <label><input type="checkbox" name="confirm_close" value="1" required> Tôi đã đối chiếu thông tin lượt khám.</label>
+                    @error('confirm_close')<div class="field-error">{{ $message }}</div>@enderror
+                    <button type="submit" class="admin-btn admin-btn-danger">Xác nhận đóng lượt</button>
+                </form>
+            </details>
+        @endif
+
 
         @if ($allowedVisitStatuses->isNotEmpty() && $displayStatus !== 'WAITING_FOR_PAYMENT')
 

@@ -9,9 +9,12 @@ use App\Models\AdminLookup;
 use App\Models\Doctor;
 use App\Models\ExaminationRoom;
 use App\Models\MedicalVisit;
+use App\Models\QrPayment;
 use App\Models\ServiceOrderItem;
 use App\Models\Specialty;
 use App\Models\VisitStatus;
+use App\Services\PayableCancellation;
+use App\Services\VisitInactivation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +99,11 @@ class MedicalVisitController extends Controller
                 'visit_status_id',
                 $request->integer('visit_status_id')
             );
+        }
+
+        if ($request->boolean('overnight_review')) {
+            $query->where('checked_in_at', '<', today())
+                ->whereHas('status', fn ($status) => $status->whereIn('name', MedicalVisit::OPEN_STATES));
         }
 
         if ($request->filled('doctor_id')) {
@@ -275,6 +283,43 @@ class MedicalVisitController extends Controller
     | nên giữ tham số $medicalVisit.
     |
     */
+
+    public function closeUnstarted(Request $request, MedicalVisit $medicalVisit, PayableCancellation $cancellations, VisitInactivation $inactivation): RedirectResponse
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'confirm_close' => ['accepted'],
+        ]);
+
+        DB::transaction(function () use ($medicalVisit, $data, $request, $cancellations, $inactivation) {
+            $visit = MedicalVisit::with('status')->whereKey($medicalVisit->id)->lockForUpdate()->firstOrFail();
+            if (! $visit->canCloseUnstarted() || ! $visit->status?->allows_transition) {
+                throw ValidationException::withMessages(['reason' => 'Chỉ được đóng lượt qua ngày chưa bắt đầu khám và chưa có hồ sơ chuyên môn.']);
+            }
+            if (QrPayment::blocking()->where('medical_visit_id', $visit->id)->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages(['reason' => 'Vui lòng đối soát giao dịch QR trước khi đóng lượt.']);
+            }
+            $fees = $visit->payables()->with('paymentStatus')->lockForUpdate()->get();
+            foreach ($fees as $fee) {
+                if ($fee->paid_at || $fee->paymentStatus?->name === 'PAID'
+                    || $fee->transactions()->where('transaction_result', 'SUCCESS')->exists()
+                    || ! in_array($fee->paymentStatus?->name, ['UNPAID', 'PENDING', 'CANCELLED'], true)) {
+                    throw ValidationException::withMessages(['reason' => 'Khoản thu cần được đối soát trước khi đóng lượt.']);
+                }
+            }
+            foreach ($fees as $fee) {
+                if ($fee->paymentStatus?->name !== 'CANCELLED') {
+                    $cancellations->cancel($fee, $data['reason'], $request);
+                }
+            }
+            $visit->refresh();
+            if ($visit->status?->name !== 'INACTIVE') {
+                $inactivation->stop($visit, $data['reason'], $request->user());
+            }
+        }, 3);
+
+        return redirect()->route('admin.visits.show', $medicalVisit)->with('success', 'Đã đóng lượt chưa bắt đầu khám.');
+    }
 
     public function updateStatus(
         UpdateMedicalVisitStatusRequest $request,

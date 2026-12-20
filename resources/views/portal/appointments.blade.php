@@ -2,6 +2,7 @@
 @section('title', 'Lịch khám - Mediway')
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/patient-appointments.css') }}">
+<link rel="stylesheet" href="{{ asset('css/appointment-no-show-warning.css') }}">
 <section class="appointment-page">
     <div class="portal-shell">
         <a class="appointment-back portal-back" href="{{ route('patient.home') }}"><span aria-hidden="true">←</span> Quay lại tài khoản</a>
@@ -57,6 +58,7 @@
                                         @endif
                                     @endif
                                 </div>
+                                @include('portal.appointments._no-show-warning', ['appointment' => $appointment])
                             @endif
                         </div>
                     @else

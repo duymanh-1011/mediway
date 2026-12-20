@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Payable;
 use App\Models\User;
+use App\Models\VisitStatus;
 use App\Services\AppointmentPaymentDateGuard;
 use Tests\Fixtures\Seeders\WorkflowFixtureSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,8 @@ class AppointmentPaymentDateTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-11-04 23:59:59', 'Asia/Ho_Chi_Minh'));
         $this->assertStringContainsString('Chưa đến ngày', $guard->unavailableReason($fee->fresh()));
         $this->travelTo(\Carbon\Carbon::parse('2026-11-06 00:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->assertNull($guard->unavailableReason($fee->fresh()));
+        $fee->medicalVisit->update(['visit_status_id' => VisitStatus::where('name', 'COMPLETED')->sole()->id]);
         $this->assertStringContainsString('Đã quá ngày', $guard->unavailableReason($fee->fresh()));
         DB::table('appointments')->where('id', $fee->medicalVisit->appointment_id)->update(['appointment_date' => '2026-11-06']);
         $this->assertStringContainsString('Đã quá ngày phát sinh', $guard->unavailableReason($fee->fresh()));
@@ -100,9 +103,10 @@ class AppointmentPaymentDateTest extends TestCase
         $this->assertSame(1, $fee->transactions()->where('transaction_result', 'SUCCESS')->count());
     }
 
-    public function test_admin_cannot_bypass_date_for_service_and_medicine_fees(): void
+    public function test_admin_cannot_pay_old_fees_for_a_closed_visit(): void
     {
         $fee = $this->fee();
+        $fee->medicalVisit->update(['visit_status_id' => VisitStatus::where('name', 'COMPLETED')->sole()->id]);
         $this->travelTo(\Carbon\Carbon::parse('2026-11-06 12:00:00', 'Asia/Ho_Chi_Minh'));
         $this->actingAs(User::where('business_code', 'QT000001')->firstOrFail());
         foreach (['EXAMINATION_FEE', 'SERVICE_FEE', 'MEDICINE_FEE'] as $type) {
@@ -118,6 +122,7 @@ class AppointmentPaymentDateTest extends TestCase
     public function test_admin_and_cashier_cannot_open_or_submit_payment_outside_appointment_day(): void
     {
         $fee = $this->fee();
+        $fee->medicalVisit->update(['visit_status_id' => VisitStatus::where('name', 'COMPLETED')->sole()->id]);
         $before = DB::table('payables')->where('id', $fee->id)->first();
         $transactionCount = $fee->transactions()->count();
         $auditCount = DB::table('audit_logs')->where('entity_type', 'payment_transactions')->count();

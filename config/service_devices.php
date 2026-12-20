@@ -45,6 +45,7 @@ return [
         'DVTDCN004' => 'audiometry', 'DVTDCN005' => 'holter',
         'DVNS001' => 'endoscopy', 'DVNS002' => 'endoscopy', 'DVNS003' => 'endoscopy',
         'DVCSSK002' => 'vitals',
+        'DVPHCN002' => 'electrotherapy', 'DVPHCN003' => 'therapeutic-ultrasound',
         'DV9000001' => 'chemistry', 'DV9000002' => 'chemistry', 'DV9000003' => 'chemistry',
         'DV9000004' => 'chemistry', 'DV9000005' => 'chemistry', 'DV9000006' => 'chemistry',
         'DV9000007' => 'chemistry', 'DV9000008' => 'chemistry', 'DV9000009' => 'chemistry',

@@ -54,7 +54,7 @@ class EmployeeTechnicalStatusTest extends TestCase
     public function test_lab_list_and_detail_update_after_payment_and_start_without_changing_filter(): void
     {
         $item = ServiceOrder::where('service_order_code', 'CD000004')->firstOrFail()->items()->firstOrFail();
-        $user = User::where('business_code', 'BS000001')->firstOrFail();
+        $user = User::where('business_code', 'BS000003')->firstOrFail();
         $service = ['group' => 'XN', 'service' => $item->medicalService->service_code];
         $pendingUrl = route('doctor.services.orders', $service);
         $this->actingAsDoctorWorkspace($user, 'services')->get($pendingUrl)->assertOk()->assertSee('Chưa thanh toán / Chờ thực hiện')->assertSee('tech-status--waiting');
@@ -73,7 +73,7 @@ class EmployeeTechnicalStatusTest extends TestCase
         $item = ServiceOrder::where('service_order_code', 'CD000004')->firstOrFail()->items()->firstOrFail();
         $item->update(['medical_service_id' => MedicalService::where('service_code', 'DVCD001')->value('id')]);
         $item->payable->update(['payment_status_id' => PaymentStatus::where('name', 'PAID')->value('id')]);
-        $doctor = User::where('business_code', 'BS000001')->firstOrFail();
+        $doctor = User::where('business_code', 'BS000003')->firstOrFail();
         $this->actingAsDoctorWorkspace($doctor, 'services')->post(route('doctor.services.start', $item->id))->assertSessionHasNoErrors();
         $this->get(route('doctor.services.orders', ['group' => 'CDHA', 'service' => $item->medicalService->service_code]))
             ->assertOk()->assertSee('Đang thực hiện')->assertSee('tech-status--processing');
@@ -86,7 +86,7 @@ class EmployeeTechnicalStatusTest extends TestCase
     {
         $item = ServiceOrder::where('service_order_code', 'CD000004')->firstOrFail()->items()->firstOrFail();
         $patient = $item->serviceOrder->medicalVisit->patient;
-        $doctor = User::where('business_code', 'BS000001')->firstOrFail();
+        $doctor = User::where('business_code', 'BS000003')->firstOrFail();
         $this->actingAsDoctorWorkspace($doctor, 'services');
         $service = ['group' => 'XN', 'service' => $item->medicalService->service_code];
         $filter = route('doctor.services.orders.filter', $service);
@@ -114,7 +114,7 @@ class EmployeeTechnicalStatusTest extends TestCase
         $item = ServiceOrder::where('service_order_code', 'CD000004')->firstOrFail()->items()->firstOrFail();
         $item->update(['medical_service_id' => MedicalService::where('service_code', 'DVCD001')->value('id')]);
         $item->payable->update(['payment_status_id' => PaymentStatus::where('name', 'PAID')->value('id')]);
-        $doctor = User::where('business_code', 'BS000001')->firstOrFail();
+        $doctor = User::where('business_code', 'BS000003')->firstOrFail();
         $this->actingAsDoctorWorkspace($doctor, 'services')->post(route('doctor.services.start', $item->id))->assertSessionHasNoErrors();
         $patient = $item->serviceOrder->medicalVisit->patient;
         $service = ['group' => 'CDHA', 'service' => $item->medicalService->service_code];
@@ -126,7 +126,7 @@ class EmployeeTechnicalStatusTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee($item->serviceOrder->service_order_code);
         $this->followingRedirects()->post($filter, ['q' => $patient->user->phone])
             ->assertOk()->assertDontSee($item->serviceOrder->service_order_code);
-        $this->flushSession()->actingAsDoctorWorkspace(User::where('business_code', 'BS000001')->firstOrFail(), 'services')
+        $this->flushSession()->actingAsDoctorWorkspace(User::where('business_code', 'BS000003')->firstOrFail(), 'services')
             ->get(route('doctor.services.orders', $service))->assertOk()->assertDontSee($item->serviceOrder->service_order_code);
     }
 

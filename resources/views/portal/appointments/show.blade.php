@@ -2,6 +2,7 @@
 
 @push('portal_page_styles')
     @vite('resources/css/appointments-show.css')
+    <link rel="stylesheet" href="{{ asset('css/appointment-no-show-warning.css') }}">
 @endpush
 
 @section('title', 'Phiếu hẹn khám - Mediway')
@@ -526,6 +527,8 @@
                         </a>
 
                     </nav>
+
+                    @include('portal.appointments._no-show-warning', ['appointment' => $appointment])
 
                 </div>
 

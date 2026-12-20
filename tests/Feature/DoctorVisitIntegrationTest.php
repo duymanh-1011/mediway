@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Disease;
+use App\Models\ExaminationRoom;
 use App\Models\MedicalService;
 use App\Models\MedicalVisit;
 use App\Models\Medicine;
@@ -30,7 +31,11 @@ class DoctorVisitIntegrationTest extends TestCase
     {
         // Tạo lượt kiểm thử độc lập từ hồ sơ mẫu trong SQLite, không dùng dữ liệu chính.
         $source = MedicalVisit::where('visit_code', 'LK000004')->firstOrFail();
+        $doctor = User::where('business_code', 'BS000003')->firstOrFail();
         $visit = $source->replicate();
+        $visit->doctor_id = $doctor->doctor->id;
+        $visit->specialty_id = $doctor->doctor->specialty_id;
+        $visit->examination_room_id = ExaminationRoom::where('specialty_id', $visit->specialty_id)->firstOrFail()->id;
         $visit->visit_code = 'LKINTEGRATION01';
         $visit->appointment_id = null;
         $visit->visit_status_id = VisitStatus::where('name', 'WAITING')->value('id');
@@ -40,7 +45,6 @@ class DoctorVisitIntegrationTest extends TestCase
         $visit->reception_queue_number = null;
         $visit->save();
 
-        $doctor = User::where('business_code', 'BS000001')->firstOrFail();
         $patient = $visit->patient->user;
         $otherPatient = User::where('business_code', 'BN000001')->firstOrFail();
         // Admin bắt đầu khám trên lượt được phân công; bác sĩ phải thấy trạng thái mới.
